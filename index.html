@@ -1,0 +1,3026 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>SISIM T4 - Signaux d'Itinéraire Simulateur</title>
+    <link href="https://fonts.googleapis.com/css2?family=VT323&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --primary: #007aff;
+            --success: #34c759; 
+            --danger: #ff3b30;
+            --mac-bg: transparent;
+            --marine-bg: #354D5D;
+            --iv-bg: #000000;
+            --iv-text: #FF8C00;
+            --iv-text-glow: rgba(255, 140, 0, 0.5);
+            --iv-border: #444444;
+        }
+
+        body { 
+            margin: 0;
+            padding: 0; height: 100vh; overflow: hidden;
+            background: linear-gradient(135deg, #e2ebf0 0%, #cfd9df 100%);
+            font-family: -apple-system, BlinkMacSystemFont, "SF Pro", sans-serif;
+            display: flex;
+            align-items: center; justify-content: center;
+        }
+
+        #window {
+            width: 98vw;
+            max-width: 900px; height: 95vh;
+            background: none;
+            backdrop-filter: none;
+            border-radius: 12px; 
+            box-shadow: none;
+            display: flex; flex-direction: column;
+            border: none;
+            position: relative;
+        }
+
+        .menu-active #pupitre, .menu-active #trophy-container {
+            display: none !important;
+        }
+        .menu-active #viewport {
+            height: 100% !important;
+        }
+
+        #title-bar {
+            display: none;
+        }
+
+        #viewport { 
+            position: relative;
+            height: 40%; overflow: hidden; 
+            border-bottom: 1px solid rgba(0,0,0,0.1); 
+            background: linear-gradient(to bottom, #4facfe 0%, #a1c4fd 100%);
+            transition: height 0.3s ease;
+            border-top-left-radius: 12px;
+            border-top-right-radius: 12px;
+        }
+
+        #station-banner {
+            position: absolute;
+            top: 50px; left: 10px; z-index: 500;
+            background: #003399; color: white; padding: 5px 15px;
+            border-radius: 4px; border: 2px solid white;
+            font-weight: bold; font-size: 14px; display: none;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.3);
+            text-transform: uppercase; letter-spacing: 0.5px;
+        }
+
+        #station-banner.banner-right {
+            left: auto;
+            right: 10px;
+        }
+        
+        #urban-bg {
+            position: absolute;
+            bottom: 30px; left: 0; width: 200%; height: 60px;
+            background-image: url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 20" preserveAspectRatio="none"><path d="M0 20 V10 H5 V12 H10 V8 H15 V13 H20 V5 H25 V15 H30 V9 H35 V12 H40 V6 H45 V14 H50 V10 H55 V13 H60 V7 H65 V15 H70 V8 H75 V12 H80 V5 H85 V14 H90 V10 H95 V13 H100 V20 Z" fill="%23546E7A" fill-opacity="0.3"/></svg>');
+            background-repeat: repeat-x; background-size: 50% 100%; z-index: 1;
+        }
+
+        canvas { width: 100%;
+            height: 100%; display: block; position: relative; z-index: 2; }
+
+        #hud {
+            position: absolute;
+            top: 10px; left: 10px;
+            background: rgba(0, 0, 0, 0.7); color: white;
+            padding: 8px 15px; border-radius: 6px; font-size: 11px;
+            backdrop-filter: blur(5px);
+            z-index: 100; pointer-events: none; display: none;
+        }
+
+        body.cabine-view #hud {
+            top: auto;
+            bottom: 10px;
+            left: 50%;
+            transform: translateX(-50%);
+            display: block;
+            width: auto;
+            white-space: nowrap;
+            text-align: center;
+            padding: 8px 15px;
+        }
+        body.cabine-view #status {
+            position: fixed;
+            top: 10px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: transparent;
+            color: white;
+            padding: 8px 15px;
+            width: auto;
+            z-index: 1000;
+            white-space: nowrap;
+            text-shadow: 0 0 3px rgba(0, 0, 0, 0.8);
+        }
+
+        #trophy-container {
+            display: flex;
+            flex-direction: column; background: rgba(0,0,0,0.03);
+            border-bottom: 1px solid rgba(0,0,0,0.05); padding: 5px 10px;
+        }
+        #trophy-room { width: 100%; display: flex; align-items: center; justify-content: center; gap: 12px;
+            padding-bottom: 5px; flex-wrap: wrap; }
+
+        .trophy-card { display: flex; flex-direction: column; align-items: center;
+            gap: 2px;
+            animation: popIn 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275); }
+        .si-icon-mini { width: 24px;
+            height: 24px; background: #222; border-radius: 50%; position: relative; border: 1.5px solid #444;
+        }
+        .si-icon-mini.err { border-color: var(--danger);
+        }
+        .si-icon-mini.spec { border-color: #FFD700; box-shadow: 0 0 5px rgba(255, 215, 0, 0.5);
+        }
+        .trace-mini { position: absolute; background: white; border-radius: 1px;
+        }
+        .si-label-mini { font-size: 10px; font-weight: 900; color: #111;
+        }
+        .status-dot-mini { position: absolute; top: -2px; right: -2px; width: 8px; height: 8px;
+            border-radius: 50%; border: 1px solid white; }
+        #accuracy-gauge { font-size: 10px; font-weight: 800;
+            color: var(--primary); text-align: center; padding-top: 2px; border-top: 1px solid rgba(0,0,0,0.05); text-transform: uppercase;
+        }
+
+        #pupitre { 
+            flex-grow: 1;
+            padding: 10px; 
+            display: flex; 
+            flex-direction: column; 
+            align-items: center; 
+            justify-content: space-evenly;
+            background: var(--marine-bg);
+            border-bottom-left-radius: 12px;
+            border-bottom-right-radius: 12px;
+            position: relative;
+        }
+
+        #si-display-box { 
+            text-align: center;
+            padding: 10px 20px; 
+            border-radius: 5px; 
+            transition: 0.3s; 
+            background: var(--iv-bg); 
+            border: 2px solid var(--iv-border);
+            box-shadow: inset 0 0 15px rgba(255,140,0,0.2), 0 0 10px rgba(0,0,0,0.5); 
+            font-family: 'VT323', monospace; 
+            min-width: 150px;
+            position: relative;
+            overflow: hidden;
+        }
+        
+        #si-display-box::after {
+            content: " ";
+            position: absolute; inset: 0;
+            background: linear-gradient(rgba(18, 16, 16, 0) 50%, rgba(0, 0, 0, 0.25) 50%);
+            background-size: 100% 4px;
+            pointer-events: none;
+            z-index: 2;
+        }
+        
+        #si-pc-order {
+            position: absolute;
+            top: 5px;
+            right: 5px;
+            background: var(--danger);
+            color: white;
+            padding: 2px 5px;
+            font-size: 10px;
+            font-family: sans-serif;
+            border-radius: 3px;
+            display: none;
+            animation: pulse 1.5s infinite;
+            z-index: 10;
+        }
+        @keyframes pulse {
+            0% { opacity: 1;
+            }
+            50% { opacity: 0.5;
+            }
+            100% { opacity: 1;
+            }
+        }
+
+        #si-label, #si-sub-pos, #si-sub-details {
+            color: var(--iv-text);
+            text-shadow: 0 0 5px var(--iv-text-glow);
+            margin: 0;
+            text-transform: uppercase;
+        }
+
+        #si-label { font-size: 32px;
+            font-weight: normal; line-height: 1; }
+        #si-sub-pos { font-size: 14px; height: 16px; margin-top: 4px;
+            color: #ffcc00; text-shadow: 0 0 5px rgba(255, 204, 0, 0.5);
+        }
+        #si-sub-details { font-size: 12px; color: #00cccc;
+            text-shadow: 0 0 5px rgba(0, 204, 204, 0.5); height: 14px;
+        }
+
+        .res-correct { border-color: #FF8C00 !important;
+            box-shadow: inset 0 0 20px rgba(255,140,0,0.4), 0 0 15px rgba(255,140,0,0.5) !important;
+        }
+        .res-error { border-color: var(--danger) !important;
+            box-shadow: inset 0 0 20px rgba(255,0,0,0.4), 0 0 15px rgba(255,0,0,0.5) !important;
+        }
+        .res-correction { border-color: var(--success) !important;
+            box-shadow: inset 0 0 20px rgba(0,255,0,0.4), 0 0 15px rgba(0,255,0,0.5) !important;
+        }
+        .res-special { border-color: #FFD700 !important;
+            box-shadow: inset 0 0 20px rgba(255,215,0,0.4), 0 0 15px rgba(255,215,0,0.5) !important;
+        }
+        .res-ip { border-color: #007aff !important;
+            box-shadow: inset 0 0 20px rgba(0,122,255,0.4), 0 0 15px rgba(0,122,255,0.5) !important;
+        }
+        
+        .res-correct #si-label, .res-correct #si-sub-pos, .res-correct #si-sub-details { color: #FF8C00;
+            text-shadow: 0 0 5px rgba(255,140,0,0.7); }
+        .res-error #si-label, .res-error #si-sub-pos, .res-error #si-sub-details { color: #ffcccc;
+            text-shadow: 0 0 5px rgba(255,0,0,0.7); }
+        .res-correction #si-label, .res-correction #si-sub-pos, .res-correction #si-sub-details { color: #ccffcc;
+            text-shadow: 0 0 5px rgba(0,255,0,0.7); }
+        .res-special #si-label, .res-special #si-sub-pos, .res-special #si-sub-details { color: #FFD700;
+            text-shadow: 0 0 5px rgba(255,215,0,0.7); }
+        .res-ip #si-label, .res-ip #si-sub-pos, .res-ip #si-sub-details { color: #007aff;
+            text-shadow: 0 0 5px rgba(0,122,255,0.7); }
+
+        #si-container { position: relative; display: flex;
+            flex-direction: column; align-items: center; transform: scale(0.9); margin-top: 20px; }
+        #si-frame { position: relative;
+            width: 120px; height: 120px; background: #FFD700; border-radius: 50%; border: 2px solid #333; display: flex; align-items: center; justify-content: center; overflow: visible;
+            transition: 0.3s; }
+
+        .dir-text { position: absolute; font-size: 10px; font-weight: 800; color: rgba(255,255,255,0.9);
+            text-transform: uppercase; z-index: 1000; cursor: pointer; padding: 6px 10px; background: linear-gradient(to bottom, #555, #333); border: 1px solid #111; border-radius: 6px;
+            box-shadow: inset 0 1px 1px rgba(255,255,255,0.2), 0 4px 0 #111, 0 5px 5px rgba(0,0,0,0.5); transition: margin-top 0.1s, box-shadow 0.1s;
+        }
+        .dir-text:active { box-shadow: inset 0 1px 1px rgba(255,255,255,0.1), 0 0 0 #111, 0 1px 2px rgba(0,0,0,0.5);
+            margin-top: 4px; }
+        .txt-median { top: -35px; left: 50%; transform: translateX(-50%);
+        }
+        .txt-gauche { left: -80px; top: 50%; transform: translateY(-50%);
+        }
+        .txt-droite { right: -80px; top: 50%; transform: translateY(-50%);
+        }
+
+        #external-lamps { display: none; gap: 30px; margin-top: 15px;
+        }
+        .lamp-box { display: flex; flex-direction: column; align-items: center; gap: 4px;
+        }
+        .lamp-label { font-size: 8px; text-transform: uppercase; color: rgba(255,255,255,0.6); font-weight: 600;
+        }
+        .dir-lamp { width: 14px; height: 14px; border-radius: 50%; background: #1a1a1a;
+            border: 2px solid rgba(255,255,255,0.1); transition: 0.3s; }
+        .lamp-on { background: #fffb00;
+            box-shadow: 0 0 12px #fffb00; border-color: #fffb00; }
+
+        .hover-zone { position: absolute;
+            width: 35px; height: 60px; z-index: 10; cursor: pointer; display: flex; align-items: flex-end; justify-content: center;
+        }
+        .z-L { left: 15px; transform: rotate(-45deg); top: 15px; transform-origin: center bottom;
+        }
+        .z-M { left: 50%; transform: translateX(-50%); top: 10px;
+        }
+        .z-R { right: 15px; transform: rotate(45deg); top: 15px; transform-origin: center bottom;
+        }
+
+        #si-mobile { position: absolute; bottom: 60px; width: 8px; height: 40px; background: #000;
+            transform-origin: bottom center; transition: 0.4s cubic-bezier(0.2, 1, 0.3, 1); border-radius: 4px; box-shadow: 0 0 5px rgba(0,0,0,0.2); z-index: 20; left: 50%;
+            margin-left: -4px; }
+        #si-base { position: absolute; top: 60px; width: 8px; height: 40px;
+            background: #000; border-radius: 4px; left: 50%; margin-left: -4px; z-index: 15;
+        }
+
+        .glow-white #si-frame { border-color: white !important;
+        }
+        .glow-white #si-mobile, .glow-white #si-base { background: #000 !important;
+            box-shadow: 0 0 10px white !important; }
+        .glow-green #si-mobile, .glow-green #si-base { background: var(--success) !important;
+            box-shadow: 0 0 15px var(--success) !important; }
+        .glow-red #si-mobile, .glow-red #si-base { background: var(--danger) !important;
+            box-shadow: 0 0 15px var(--danger) !important; }
+
+        .pos-gauche { transform: rotate(-45deg);
+        }
+        .pos-median { transform: rotate(0deg);
+        }
+        .pos-droite { transform: rotate(45deg);
+        }
+
+        .overlay { position: absolute; inset: 0; background: rgba(255,255,255,0.95); z-index: 2000; display: flex;
+            flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 20px; border-radius: 12px;
+        }
+        .btn-mission { width: 90%; max-width: 300px; padding: 12px; margin: 5px; border-radius: 10px;
+            border: none; background: var(--primary); color: white; font-size: 13px; font-weight: 500; cursor: pointer;
+        }
+
+        #status { font-size: 12px; color: rgba(255,255,255,0.7); height: 35px; text-align: center; display: flex;
+            align-items: center; justify-content: center; font-weight: bold; }
+        .badge-res { padding: 4px 12px;
+            border-radius: 4px; font-weight: 800; color: white; text-transform: uppercase; letter-spacing: 1px; box-shadow: 0 2px 4px rgba(0,0,0,0.1); font-family: sans-serif;
+        }
+        .badge-correct { background: #FF8C00;
+        }
+        .badge-error { background: var(--danger);
+        }
+        .badge-correction { background: var(--success);
+        }
+
+        #modal, #start-selector, #dir-selector, #info-bubble, #ret39-selector, #stationnement-selector, #sas-selector, #mfm-quai-selector, #confirm-menu-modal { 
+            display: none;
+            position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); background: rgba(255,255,255,0.98); backdrop-filter: blur(20px); padding: 15px; border-radius: 15px; z-index: 3000;
+            width: 80%; max-width: 250px; text-align: center; box-shadow: 0 10px 30px rgba(0,0,0,0.3); font-family: sans-serif; border: 2px solid var(--primary);
+        }
+
+        @media screen and (max-width: 850px) {
+            #modal, #start-selector, #dir-selector, #info-bubble, #ret39-selector, #stationnement-selector, #sas-selector, #mfm-quai-selector, #depart-selector, #confirm-menu-modal { top: 20px;
+            transform: translate(-50%, 0); }
+        }
+
+        .modal-btn { width: 100%;
+            padding: 10px; border: none; background: transparent; color: var(--primary); font-size: 14px; cursor: pointer; border-top: 0.5px solid #ccc;
+        }
+        #footer { height: 20px; font-size: 9px; color: rgba(255,255,255,0.4); text-align: center;
+            border-top: 1px solid rgba(255,255,255,0.1); padding: 5px 0; background: var(--marine-bg); border-bottom-left-radius: 12px; border-bottom-right-radius: 12px; font-family: sans-serif;
+        }
+        #menu-scroll-area { width: 100%; overflow-y: auto; max-height: 70%; display: flex; flex-direction: column;
+            align-items: center; padding: 10px 0; }
+
+        #pupitre-controls {
+            position: absolute;
+            bottom: clamp(10px, 2vh, 20px);
+            right: clamp(10px, 2vw, 20px);
+            display: flex;
+            flex-direction: column;
+            gap: clamp(8px, 1.5vh, 12px);
+            z-index: 1000;
+        }
+        .pupitre-btn {
+            background: linear-gradient(to bottom, #555, #333);
+            border: 1px solid #111;
+            border-radius: 6px; color: rgba(255,255,255,0.9);
+            font-size: clamp(9px, 2vw, 14px); font-family: -apple-system, BlinkMacSystemFont, "SF Pro", sans-serif;
+            font-weight: 800;
+            text-transform: uppercase; cursor: pointer;
+            padding: clamp(8px, 2vw, 15px) clamp(10px, 3vw, 20px);
+            box-shadow: inset 0 1px 1px rgba(255,255,255,0.2), 0 4px 0 #111, 0 5px 5px rgba(0,0,0,0.5);
+            transition: transform 0.1s, box-shadow 0.1s, color 0.3s;
+            display: none; align-items: center; justify-content: center; letter-spacing: 1px;
+        }
+        .pupitre-btn:active {
+            box-shadow: inset 0 1px 1px rgba(255,255,255,0.1), 0 0 0 #111, 0 1px 2px rgba(0,0,0,0.5);
+            transform: translateY(4px);
+        }
+        .pupitre-btn.active {
+            color: #00cccc;
+            text-shadow: 0 0 5px rgba(0,204,204,0.5);
+        }
+
+        @media screen and (max-width: 650px) {
+            #pupitre-controls {
+                bottom: 2px;
+                right: 2px;
+                gap: 15px;
+            }
+            .pupitre-btn {
+                font-size: 8px;
+                padding: 5px 8px;
+            }
+        }
+    </style>
+</head>
+<body class="menu-active cabine-view">
+
+<div id="window">
+    <div id="viewport">
+        <div id="urban-bg"></div>
+        <div id="station-banner"></div> 
+     
+        <div id="hud" class="cabine-view">MISSION: <b id="hud-m">--</b> |
+            ITINÉRAIRE: <b id="hud-v">???</b></div>
+        <div id="menu" class="overlay">
+            <h1 style="margin-bottom:2px; color:#1d1d1f; font-size: 28px;">SISIM T4</h1>
+            <p style="margin-bottom:10px; color:#555; font-size: 12px; font-weight: 500;">( Si Simulateur T4 )</p>
+            <p class="slogan" style="margin-bottom:15px; color:var(--primary); font-style: italic; font-size: 14px; font-weight: 600; padding: 0 10px;">"Maîtriser l'itinéraire, assurer la sécurité."</p>
+            
+            <h3 style="margin-bottom:10px; color:#1d1d1f">Choisir un itinéraire</h3>
+            <div id="menu-scroll-area">
+                <button class="btn-mission" data-mission="1TT">1TT : Bondy ➔ Aulnay</button>
+                <button class="btn-mission" data-mission="2TT">2TT : Aulnay ➔ Bondy</button>
+                <button class="btn-mission" data-mission="1CM">1CM : Bondy ➔ MFM</button>
+                <button class="btn-mission" data-mission="2CM">2CM : MFM ➔ Bondy</button>
+                <button class="btn-mission" data-mission="RET39">Retournement au SI 39</button>
+                <button class="btn-mission" data-mission="RET_GARGAN">Retournement à Gargan</button>
+            </div>
+        </div>
+        
+        <div id="ret39-selector" style="z-index: 2500;">
+            <div style="margin-bottom:12px; font-weight:bold; font-size:14px; color:var(--primary)">PROVENANCE RETOURNEMENT</div>
+            <button class="btn-mission" onclick="startRet39('RET39_MFM')">Depuis MFM (SI 34)</button>
+            <button class="btn-mission" onclick="startRet39('RET39_AULNAY')">Depuis Aulnay (SI 40)</button>
+        </div>
+        
+        <div id="stationnement-selector" style="z-index: 3000;">
+            <div style="margin-bottom:12px; font-weight:bold; font-size:14px; color:var(--primary)">Stationnement</div>
+            <div style="margin-bottom:15px; font-size:12px; color:#333;">Choisir le mode de stationnement :</div>
+            <button class="modal-btn" onclick="terminusWithStationnement('reduit')" style="font-weight:bold">Stationnement réduit</button>
+            <button class="modal-btn" onclick="terminusWithStationnement('normal')">Stationnement COMPLET</button>
+        </div>
+        
+        <div id="sas-selector" style="z-index: 3000;">
+            <div style="margin-bottom:12px; font-weight:bold; font-size:14px; color:var(--primary)">SAS TERMINUS</div>
+            <div style="margin-bottom:15px; font-size:12px; color:#333;">Choisir la direction :</div>
+            <button class="modal-btn" onclick="sasChoice('stationnement')" style="font-weight:bold">Stationnement réduit</button>
+            <button class="modal-btn" onclick="sasChoice('vers1TER')">Continuer vers la 1TER</button>
+        </div>
+
+        <div id="mfm-quai-selector" style="z-index: 3000;">
+            <div style="margin-bottom:12px; font-weight:bold; font-size:14px; color:var(--primary)">VOIE DE RÉCEPTION MFM</div>
+            <div style="margin-bottom:15px; font-size:12px; color:#333;">Choisir le quai :</div>
+            <button class="modal-btn" onclick="mfmQuaiChoice('Q1')" style="font-weight:bold">Quai 1 CM</button>
+            <button class="modal-btn" onclick="mfmQuaiChoice('Q2')">Quai 2 CM</button>
+        </div>
+
+        <div id="terminus" class="overlay" style="display:none; z-index: 5000;">
+            <h2 id="terminus-title" style="color:var(--success)">ARRIVÉE TERMINUS</h2>
+            <p id="terminus-subtitle" style="color:#666; margin-top:5px;"></p>
+            <button class="btn-mission" onclick="resetToMenu()">RETOUR MENU</button>
+        </div>
+        
+        <div id="depart-selector" style="display:none; position:absolute; top:50%; left:50%; transform:translate(-50%,-50%); background:rgba(255,255,255,0.98); backdrop-filter:blur(20px); padding:15px; border-radius:15px; z-index:3500; width:80%; max-width:250px; text-align:center; box-shadow:0 10px 30px rgba(0,0,0,0.3); font-family:sans-serif; border:2px solid var(--primary);">
+            <div style="margin-bottom:12px; font-weight:bold; font-size:14px; color:var(--primary)">POINT DE DÉPART</div>
+            <button class="modal-btn" onclick="departChoice('SAS')">Départ du SAS</button>
+            <button class="modal-btn" onclick="departChoice('1TER')">Départ de 1TER</button>
+            <button class="modal-btn" onclick="departChoice('2BA')">Départ de 2BA</button>
+        </div>
+
+        <div id="info-bubble">
+            <div style="margin-bottom:12px; font-weight:bold; font-size:14px; color:var(--primary)">CONSIGNE DE MISSION</div>
+            <div style="margin-bottom:15px; font-size:12px; line-height:1.4; color:#333">Pour mener votre Tram-train à bon port, vous devez <b>tracer les bons itinéraires</b> à chaque signal rencontré jusqu'au terminus.<br><br><i>Note : Certains signaux protègent les sections de coupez courant ou sont des IPs. Le Tram-train les franchira automatiquement au ralenti.</i></div>
+            <button class="modal-btn" onclick="closeInfoAndStart()" style="font-weight:bold">J'ai compris</button>
+        </div>
+
+        <div id="appeler-pc-bubble" style="display:none; position:absolute; top:50%; left:50%; transform:translate(-50%,-50%); background:rgba(255,255,255,0.98); backdrop-filter:blur(20px); padding:20px; border-radius:15px; z-index:4500; text-align:center; box-shadow:0 10px 30px rgba(0,0,0,0.3); border:2px solid var(--primary); font-family:sans-serif; width:80%; max-width:260px;">
+            <div id="appeler-pc-msg" style="margin-bottom:15px; font-weight:bold; font-size:14px; color:var(--primary);">PANCARTE ARRÊT</div>
+            <div id="appeler-pc-sub" style="margin-bottom:15px; font-size:12px; color:#333;">Appeler le PC pour obtenir l'autorisation de franchir la pancarte arrêt.</div>
+            <button id="appeler-pc-btn" onclick="appelPC()" style="background:#22c55e; border:none; border-radius:50%; width:64px; height:64px; cursor:pointer; box-shadow:0 4px 12px rgba(34,197,94,0.5); transition:transform 0.1s; display:inline-flex; align-items:center; justify-content:center;" onmouseover="this.style.transform='scale(1.08)'" onmouseout="this.style.transform='scale(1)'"><svg width="34" height="34" viewBox="0 0 24 24" fill="white" xmlns="http://www.w3.org/2000/svg"><path d="M6.6 10.8c1.4 2.8 3.8 5.1 6.6 6.6l2.2-2.2c.3-.3.7-.4 1-.2 1.1.4 2.3.6 3.6.6.6 0 1 .4 1 1V20c0 .6-.4 1-1 1-9.4 0-17-7.6-17-17 0-.6.4-1 1-1h3.5c.6 0 1 .4 1 1 0 1.3.2 2.5.6 3.6.1.3 0 .7-.2 1L6.6 10.8z"/></svg></button>
+        </div>
+
+        <canvas id="gameCanvas"></canvas>
+    </div>
+
+    <div id="change-bout-bubble" style="display:none; position:absolute; top:50%; left:50%; transform:translate(-50%, -50%); background:rgba(255,255,255,0.98); backdrop-filter:blur(20px); padding:20px; border-radius:15px; z-index:4000; text-align:center; box-shadow:0 10px 30px rgba(0,0,0,0.3); border:2px solid var(--primary);">
+        <div style="margin-bottom:12px; font-weight:bold; font-size:14px; color:var(--primary);">CHANGEMENT DE BOUT</div>
+        <div style="margin-bottom:15px; font-size:12px; color:#333;">Validez pour changer de cabine :</div>
+        <button onclick="executeChangementBout()" style="font-size:40px; background:transparent; border:none; cursor:pointer; transition:transform 0.2s;" onmouseover="this.style.transform='scale(1.1)'" onmouseout="this.style.transform='scale(1)'">💺</button>
+    </div>
+
+    <div id="trophy-container">
+        <div id="trophy-room"></div>
+        <div id="accuracy-gauge">RÉUSSITE : 0%</div>
+    </div>
+
+    <div id="pupitre">
+        <div id="status">Prêt pour le départ</div>
+        <div id="si-display-box">
+            <div id="si-pc-order">ORDRE PC</div>
+            <h1 id="si-label">--</h1>
+           
+            <div id="si-sub-pos"></div>
+            <div id="si-sub-details"></div>
+        </div>
+       
+        <div id="si-container">
+            <div class="dir-text txt-median" onmouseover="pre('median')" onmouseout="re()" onclick="ask('median')">Médian</div>
+            <div class="dir-text txt-gauche" onmouseover="pre('gauche')" onmouseout="re()" onclick="ask('gauche')">Gauche</div>
+            <div class="dir-text txt-droite" onmouseover="pre('droite')" onmouseout="re()" onclick="ask('droite')">Droite</div>
+          
+            <div id="si-frame">
+                <div class="hover-zone z-L" onmouseover="pre('gauche')" onmouseout="re()" onclick="ask('gauche')"></div>
+                <div class="hover-zone z-M" onmouseover="pre('median')" onmouseout="re()" onclick="ask('median')"></div>
+                <div class="hover-zone z-R" onmouseover="pre('droite')" onmouseout="re()" onclick="ask('droite')"></div>
+             
+                <div id="si-mobile" class="pos-median"></div>
+      
+                <div id="si-base"></div>
+            </div>
+          
+            <div id="external-lamps">
+                <div class="lamp-box">
+                    <span class="lamp-label">Gauche</span>
+                    <div id="lamp-L" class="dir-lamp"></div>
+                </div>
+                <div class="lamp-box">
+                    <span class="lamp-label">Droite</span>
+                     <div id="lamp-R" class="dir-lamp"></div>
+                 </div>
+            </div>
+        </div>
+        
+        <div id="pupitre-controls">
+            <button id="btn-cabine" class="pupitre-btn active" onclick="toggleCabineView()" title="Vue latérale">VUE</button>
+            <button id="btn-night" class="pupitre-btn" onclick="toggleNightMode()" title="Mode nuit">NUIT</button>
+            <button id="btn-home" class="pupitre-btn" onclick="confirmResetToMenu()">MENU</button>
+        </div>
+    </div>
+
+    <div id="footer">Développé par Zaber MOHAMMAD</div>
+
+    <div id="start-selector">
+        <div style="margin-bottom:12px; font-weight:bold; font-size:14px; color:var(--primary)">DÉMARRER OÙ ?</div>
+        <div id="selector-btns"></div>
+    </div>
+    <div id="dir-selector">
+        <div style="margin-bottom:12px; font-weight:bold; font-size:14px; color:var(--primary)">DIRECTION ?</div>
+        <div id="dir-btns"></div>
+    </div>
+    <div id="modal">
+        <div id="modal-msg" style="margin-bottom:12px; font-weight:bold; font-size:14px; color:var(--primary)">CONFIRMER ?</div>
+        <button class="modal-btn" onclick="confirmC(true)" style="font-weight:bold">Valider</button>
+        <button class="modal-btn" onclick="confirmC(false)">Annuler</button>
+    </div>
+
+    <div id="confirm-menu-modal" style="display:none; position:absolute; top:50%; left:50%; transform:translate(-50%, -50%); background:rgba(255,255,255,0.98); backdrop-filter:blur(20px); padding:15px; border-radius:15px; z-index:5000; width:80%; max-width:250px; text-align:center; box-shadow:0 10px 30px rgba(0,0,0,0.3); font-family:sans-serif; border:2px solid var(--danger);">
+        <div style="margin-bottom:12px; font-weight:bold; font-size:14px; color:var(--danger)">RETOUR AU MENU ?</div>
+        <div style="margin-bottom:15px; font-size:12px; color:#333;">La progression actuelle sera perdue.</div>
+        <button class="modal-btn" onclick="executeResetToMenu()" style="font-weight:bold; color:var(--danger)">Quitter</button>
+        <button class="modal-btn" onclick="document.getElementById('confirm-menu-modal').style.display='none'">Annuler</button>
+    </div>
+</div>
+
+<script>
+const DB = {
+    "1TT": { code: "1TT", startSi: ["SI 11"], steps: [{id: "SI 11", goal: "droite", v: "DÉPART"}, {id: "SI 15", goal: "median", v: "1TT"}, {id: "SI 23", goal: "median", v: "1TT"}, {id: "SI 25", goal: "median", v: "1TT"}, {id: "SI 31", goal: "droite", v: "VOIE A"}, {id: "SI 41", goal: "median", v: "1TT"}, {id: "SI 47", goal: "median", v: "1TT"}, {id: "SI 53", goal: "gauche", v: "QUAI 2"}] },
+    "2TT": { code: "2TT", startSi: ["SI 52", "SI 50"], steps: [{id: "SI 52/50", goal: "droite", v: "2TT"}, {id: "SI 42", goal: "median", v: "1TT"}, {id: "SI 40", goal: "droite", v: "VOIE C"}, {id: "SI 32", goal: "median", v: "2TT"}, {id: "SI 26", goal: "median", v: "2TT"}, {id: "SI 20", goal: "droite", v: "2TT"}, {id: "SI 12", goal: "median", v: "2TT"}, {id: "SI 14", goal: "gauche", v: "SAS 1"}] },
+    "1CM": { code: "1CM", startSi: ["SI 13"], steps: [{id: "SI 13", goal: "droite", v: "DÉPART"}, {id: "SI 15", goal: "median", v: "1TT"}, {id: "SI 23", goal: "median", v: "1TT"}, {id: "SI 25", goal: "median", v: "1TT"}, {id: "SI 31", goal: "droite", v: "VOIE A"}, {id: "SI 41", goal: "droite", v: "1CM"}, {id: "SI 63", goal: "median", v: "Q1 PJV"}, {id: "SI 65", goal: "median", v: "MFM"}, {id: "IP02", goal: "median", v: "IP02", isIp: true}, {id: "PANCARTE", goal: "median", v: "TERMINUS", isEnd: true}] },
+    "2CM": { code: "2CM", startSi: ["SI 68", "SI 66"], steps: [{id: "SI 68/66", goal: "median", v: "2CM"}, {id: "IP01", goal: "median", v: "IP01", isIp: true}, {id: "SI 64/62", goal: "median", v: "2CM"}, {id: "SI 34", goal: "median", v: "Voie B"}, {id: "SI 30", goal: "droite", v: "2TT"}, {id: "SI 26", goal: "median", v: "2TT"}, {id: "SI 20", goal: "droite", v: "2TT"}, {id: "SI 12", goal: "median", v: "2TT"}, {id: "SI 14", goal: "droite", v: "SAS 2"}] },
+    "RET39_MFM": { code: "RET39", startSi: ["SI 34"], steps: [{id: "SI 34", goal: "median", v: "2CM"}, {id: "SI 30", goal: "droite", v: "VERS 1E"}, {id: "1E", goal: "median", v: "CHGT BOUT", isChangementBout: true}, {id: "SI 39", goal: "droite", v: "VERS VOIE A"}, {id: "SI 41", goal: "droite", v: "1CM", isEnd: true}] },
+    "RET39_AULNAY": { code: "RET39", startSi: ["SI 40"], steps: [{id: "SI 40", goal: "droite", v: "VOIE C"}, {id: "SI 32", goal: "median", v: "VERS 1E"}, {id: "1E", goal: "median", v: "CHGT BOUT", isChangementBout: true}, {id: "SI 39", goal: "median", v: "???"}] },
+    "RET_GARGAN": { code: "RET_GARGAN", startSi: ["SI 31"], steps: [{id: "SI 31", goal: "median", v: "VERS VOIE ?"}] }
+};
+const CARRE_SIGNAL = { id: "CARRÉ 2BA", goal: "stop", v: "ARRÊT ABSOLU", isEnd: true, isSquare: true };
+const CARRE_1TER = { id: "CARRÉ 1TER", goal: "stop", v: "ARRÊT ABSOLU - 1TER", isEnd: true, isSquare: true };
+const PARALLEL_SIGNALS = {
+    "SI 13": [{ id: "SI 11", offset: 1 }],
+    "SI 11": [{ id: "SI 13", offset: -1 }],
+    "SI 28": [{ id: "SI 30", offset: 1 }, { id: "SI 32", offset: 2 }],
+    "SI 30": [{ id: "SI 28", offset: -1 }, { id: "SI 32", offset: 1 }],
+    "SI 32": [{ id: "SI 30", offset: 1 }, { id: "SI 28", offset: 2 }],
+    "SI 31": [{ id: "SI 39", offset: 1 }],
+    "SI 39": [{ id: "SI 31", offset: -1 }],
+    "SI 41": [{ id: "SI 43", offset: 1 }, { id: "SI 45", offset: 2 }],
+    "SI 43": [{ id: "SI 41", offset: -1 }, { id: "SI 45", offset: 1 }],
+    "SI 45": [{ id: "SI 43", offset: -1 }, { id: "SI 41", offset: -2 }],
+    "SI 52": [{ id: "SI 50", offset: -1 }],
+    "SI 50": [{ id: "SI 52", offset: 1 }],
+    "SI 64": [{ id: "SI 62", offset: -1 }],
+    "SI 62": [{ id: "SI 64", offset: 1 }],
+    "SI 68": [{ id: "SI 66", offset: -1 }],
+    "SI 66": [{ id: "SI 68", offset: 1 }]
+};
+const SPECIAL_SI = ["SI 25", "SI 47", "SI 42", "SI 26"];
+
+const canvas = document.getElementById('gameCanvas');
+const ctx = canvas.getContext('2d');
+let driving = false, queue = [], pending = "", currentData = null, currentSiX = 150;
+let wheelAngle = 0, isReverse = false, isWaitingConfirmation = false, pendingMission = "";
+let decorX = 0, lastSiX = -999, lastSiId = "", lastSiGoal = "", lastSiVisualGoal = "";
+let totalSiChecked = 0, correctSiCount = 0;
+let showAnswerOnSignal = false; 
+let isPassingSpecial = false;
+let isPassingIp = false;
+let lightsOff = false;
+let stationReduit = false;
+let pantographTarget = 1;
+let pantographCurrent = 1;
+let waitingForSasChoice = false;
+let showSasSelector = false;
+let pendingSasSignal = null;
+let mfmDepartureTarget = null;
+let pendingDepart = null;
+let is2BaSlowStart = false;
+let cabineView = true;
+let railScrollOffset = 0;
+let lightningEffectTimer = 0;
+let si62IsOpen = false;
+let approachingSI62 = false;
+let lightningStrikes = [];
+let isNightMode = false;
+
+let raindrops = [];
+function initRain() {
+    raindrops = [];
+    for (let i = 0; i < 120; i++) {
+        raindrops.push({
+            x: Math.random() * canvas.width,
+            y: Math.random() * canvas.height,
+            vx: -3 - Math.random() * 2,
+            vy: 8 + Math.random() * 4,
+            length: 10 + Math.random() * 5
+        });
+    }
+}
+
+function updateRain() {
+    raindrops.forEach(drop => {
+        drop.x += drop.vx;
+        drop.y += drop.vy;
+        if (drop.y > canvas.height) drop.y = -10;
+        if (drop.x < -10) drop.x = canvas.width + 10;
+    });
+}
+
+function drawRain(ctx) {
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.4)';
+    ctx.lineWidth = 1;
+    ctx.lineCap = 'round';
+    raindrops.forEach(drop => {
+        ctx.beginPath();
+        ctx.moveTo(drop.x, drop.y);
+        ctx.lineTo(drop.x + drop.vx * 0.3, drop.y + drop.vy * 0.3);
+        ctx.stroke();
+    });
+}
+
+let clouds = [{x: 100, y: 50, w: 80, h: 40, speed: 0.3}, {x: 300, y: 30, w: 100, h: 45, speed: 0.4}, {x: 500, y: 70, w: 70, h: 35, speed: 0.25}, {x: 700, y: 20, w: 90, h: 42, speed: 0.35}];
+let wiperAngle = 0;
+let wiperDir = 1;
+let sunGlowIntensity = 0.3;
+let sunGlowDir = 0.005;
+function updateExtraEffects() {
+    if(driving) {
+        clouds.forEach(c => { c.x += (c.speed + (driving ? 1.2 : 0)); if(c.x > canvas.width + 200) c.x = -200; });
+        wiperAngle += 0.04 * wiperDir;
+        if(wiperAngle > 1.2) { wiperAngle = 1.2; wiperDir = -1;
+        }
+        if(wiperAngle < 0) { wiperAngle = 0; wiperDir = 1;
+        }
+        sunGlowIntensity += sunGlowDir;
+        if(sunGlowIntensity > 0.55) { sunGlowIntensity = 0.55;
+            sunGlowDir = -0.005; }
+        if(sunGlowIntensity < 0.25) { sunGlowIntensity = 0.25;
+            sunGlowDir = 0.005; }
+    } else {
+        clouds.forEach(c => { c.x += c.speed * 0.3; if(c.x > canvas.width + 200) c.x = -200; });
+        if(wiperAngle > 0) { wiperAngle -= 0.04; if(wiperAngle < 0) wiperAngle = 0;
+        }
+        sunGlowIntensity = 0.3;
+    }
+}
+
+function drawCity(ctx, cw, ch) {
+    const groundY = ch * 0.55;
+    ctx.save();
+    ctx.fillStyle = '#4a5058';
+    let offset = (railScrollOffset * 0.15) % 300;
+    for(let i = -2; i < Math.ceil(cw / 50) + 2; i++) {
+        let x = i * 50 - offset;
+        let h1 = 20 + Math.abs(Math.sin(i * 1.5)) * 40;
+        let h2 = 30 + Math.abs(Math.cos(i * 2.1)) * 50;
+        let h3 = 10 + Math.abs(Math.sin(i * 0.8)) * 30;
+        ctx.fillRect(x, groundY - h1, 20, h1);
+        ctx.fillRect(x + 20, groundY - h2, 15, h2);
+        ctx.fillRect(x + 35, groundY - h3, 15, h3);
+    }
+    ctx.restore();
+}
+
+function drawWipers(ctx, cw, ch) {
+    ctx.save();
+    ctx.lineCap = 'round';
+    const dashH = ch * 0.18;
+    const baseY = ch - dashH + 5;
+    const wiperLen = cw < 600 ? cw * 0.45 : cw * 0.60;
+    const drawSingleWiper = (x) => {
+        ctx.save();
+        ctx.translate(x, baseY);
+        let angle = Math.PI + 0.1 + wiperAngle; 
+        ctx.rotate(angle);
+        
+        ctx.strokeStyle = '#222';
+        ctx.lineWidth = 8;
+        ctx.beginPath();
+        ctx.moveTo(0, 0);
+        ctx.lineTo(wiperLen, 0);
+        ctx.stroke();
+
+        ctx.strokeStyle = '#111';
+        ctx.lineWidth = 4;
+        ctx.beginPath();
+        ctx.moveTo(cw * 0.05, 8);
+        ctx.lineTo(wiperLen, 8);
+        ctx.stroke();
+        
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.moveTo(cw * 0.25, 0); 
+        ctx.lineTo(cw * 0.25, 8); 
+        ctx.stroke();
+
+        ctx.restore();
+    };
+
+    drawSingleWiper(cw * 0.45);
+    drawSingleWiper(cw * 0.85);
+
+    ctx.restore();
+}
+
+class LightningStrike {
+    constructor(targetX, targetY) {
+        this.targetX = targetX;
+        this.targetY = targetY;
+        this.life = 1.0;
+        this.points = this.generateLightning();
+    }
+    generateLightning() {
+        const points = [{ x: this.targetX, y: this.targetY - 200 }];
+        let currentX = this.targetX;
+        let currentY = this.targetY - 200;
+        const steps = 15;
+        for (let i = 0; i < steps; i++) {
+            const t = i / steps;
+            const nextY = this.targetY - 200 + (200 * t);
+            const deviation = (Math.random() - 0.5) * 40 * (1 - t);
+            points.push({ x: currentX + deviation, y: nextY });
+            currentX += deviation;
+        }
+        points.push({ x: this.targetX, y: this.targetY });
+        return points;
+    }
+    update() {
+        this.life -= 0.08;
+    }
+    draw(ctx) {
+        if (this.life < 0) return;
+        ctx.strokeStyle = `rgba(100, 200, 255, ${this.life * 0.8})`;
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.moveTo(this.points[0].x, this.points[0].y);
+        for (let i = 1; i < this.points.length; i++) {
+            ctx.lineTo(this.points[i].x, this.points[i].y);
+        }
+        ctx.stroke();
+        
+        ctx.strokeStyle = `rgba(200, 255, 255, ${this.life * 0.5})`;
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.moveTo(this.points[0].x, this.points[0].y);
+        for (let i = 1; i < this.points.length; i++) {
+            ctx.lineTo(this.points[i].x, this.points[i].y);
+        }
+        ctx.stroke();
+    }
+}
+
+let particles = [];
+document.addEventListener('DOMContentLoaded', function() {
+    const menuButtons = document.querySelectorAll('.btn-mission[data-mission]');
+    menuButtons.forEach(btn => {
+        btn.addEventListener('click', function(e) {
+            e.stopPropagation();
+            const mission = this.getAttribute('data-mission');
+            handleMissionSelect(mission);
+        });
+    });
+});
+
+window.addEventListener('mousedown', function(e) {
+    const infoBubble = document.getElementById('info-bubble');
+    if (
+        document.body.classList.contains('menu-active') &&
+        (infoBubble.style.display === 'flex' || infoBubble.style.display === 'block') &&
+        !infoBubble.contains(e.target)
+    ) {
+        infoBubble.style.display = 'none';
+    }
+
+    const choiceModals = [
+        document.getElementById('depart-selector'),
+        document.getElementById('ret39-selector'),
+        document.getElementById('start-selector'),
+        document.getElementById('dir-selector'),
+        document.getElementById('stationnement-selector'),
+        document.getElementById('sas-selector'),
+        document.getElementById('mfm-quai-selector'),
+        document.getElementById('modal'),
+        document.getElementById('confirm-menu-modal')
+    ];
+    choiceModals.forEach(m => {
+        if (m && (m.style.display === 'flex' || m.style.display === 'block') && !m.contains(e.target)) {
+            m.style.display = 'none';
+            isWaitingConfirmation = false;
+            re();
+        }
+    });
+});
+
+function startGlobalLoop() { 
+    function frame() { 
+        if (pantographCurrent > pantographTarget) {
+            pantographCurrent = Math.max(pantographTarget, pantographCurrent - 0.03);
+        } else if (pantographCurrent < pantographTarget) {
+            pantographCurrent = Math.min(pantographTarget, pantographCurrent + 0.03);
+        }
+        updateExtraEffects();
+        draw(); 
+        requestAnimationFrame(frame); 
+    } 
+    requestAnimationFrame(frame);
+}
+
+function confirmResetToMenu() {
+    // Remplacement du window.confirm natif par notre modal HTML sécurisé
+    document.getElementById('confirm-menu-modal').style.display = 'block';
+}
+
+function executeResetToMenu() {
+    document.getElementById('confirm-menu-modal').style.display = 'none';
+    resetToMenu();
+}
+
+function resetToMenu() {
+    document.body.classList.add('menu-active');
+    driving = false;
+    isWaitingConfirmation = false;
+    
+    // Fermeture propre de toutes les boîtes de dialogue et popups potentiels
+    document.getElementById('terminus').style.display = 'none';
+    document.getElementById('change-bout-bubble').style.display = 'none';
+    document.getElementById('hud').style.display = 'none';
+    document.getElementById('btn-home').style.display = 'none';
+    document.getElementById('btn-cabine').style.display = 'none';
+    document.getElementById('btn-night').style.display = 'none';
+    document.getElementById('station-banner').style.display = 'none';
+    document.getElementById('mfm-quai-selector').style.display = 'none';
+    document.getElementById('depart-selector').style.display = 'none';
+    document.getElementById('appeler-pc-bubble').style.display = 'none';
+    document.getElementById('modal').style.display = 'none';
+    document.getElementById('start-selector').style.display = 'none';
+    document.getElementById('dir-selector').style.display = 'none';
+    document.getElementById('info-bubble').style.display = 'none';
+    document.getElementById('ret39-selector').style.display = 'none';
+    document.getElementById('stationnement-selector').style.display = 'none';
+    document.getElementById('sas-selector').style.display = 'none';
+    document.getElementById('confirm-menu-modal').style.display = 'none';
+    
+    // Réaffichage du menu principal
+    document.getElementById('menu').style.display = 'flex';
+    
+    // Réinitialisation des états
+    document.getElementById('terminus-title').innerText = "ARRIVÉE TERMINUS";
+    document.getElementById('terminus-subtitle').innerText = "";
+    is2BaSlowStart = false;
+    document.getElementById('si-label').innerText = "--";
+    document.getElementById('status').innerText = "Prêt pour le départ";
+    document.getElementById('si-sub-details').innerText = ""; 
+    document.getElementById('si-sub-pos').innerText = "";
+    document.getElementById('si-pc-order').style.display = 'none';
+    document.getElementById('si-mobile').className = "pos-median";
+    document.getElementById('si-frame').classList.remove('glow-green', 'glow-red', 'glow-white');
+    document.getElementById('si-display-box').className = ""; 
+    document.getElementById('lamp-L').classList.remove('lamp-on');
+    document.getElementById('lamp-R').classList.remove('lamp-on'); 
+    document.getElementById('trophy-room').innerHTML = "";
+    document.getElementById('accuracy-gauge').innerText = "RÉUSSITE : 0%"; 
+    
+    totalSiChecked = 0;
+    correctSiCount = 0;
+    queue = []; 
+    currentData = null; 
+    lastSiX = -999;
+    lastSiVisualGoal = "";
+    isPassingSpecial = false;
+    isPassingIp = false;
+    lightsOff = false;
+    stationReduit = false;
+    pantographTarget = 1;
+    pantographCurrent = 1;
+    waitingForSasChoice = false;
+    showSasSelector = false;
+    pendingSasSignal = null;
+    mfmDepartureTarget = null;
+    pendingDepart = null;
+    railScrollOffset = 0;
+    lightningEffectTimer = 0;
+    si62IsOpen = false;
+    approachingSI62 = false;
+    lightningStrikes = [];
+}
+
+function showTerminusAfterDelay(type) {
+    if (type === 'reduit') {
+        document.getElementById('terminus-title').innerText = "ARRIVÉE TERMINUS";
+        document.getElementById('terminus-subtitle').innerText = "Stationnement réduit";
+    } else if (type === 'normal') {
+        document.getElementById('terminus-title').innerText = "ARRIVÉE TERMINUS";
+        document.getElementById('terminus-subtitle').innerText = "Stationnement COMPLET";
+    } else if (type === '1TER') {
+        document.getElementById('terminus-title').innerText = "ARRIVÉE TERMINUS";
+        document.getElementById('terminus-subtitle').innerText = "Arrivée voie 1TER";
+    }
+    document.getElementById('terminus').style.display = 'flex';
+}
+
+function terminusWithStationnement(type) {
+    document.getElementById('stationnement-selector').style.display = 'none';
+    if (type === 'reduit') {
+        stationReduit = true;
+        lightsOff = false;
+    } else {
+        lightsOff = true;
+        stationReduit = false;
+        pantographTarget = 0;
+    }
+    setTimeout(function() {
+        showTerminusAfterDelay(type);
+    }, 4000);
+}
+
+function sasChoice(choice) {
+    document.getElementById('sas-selector').style.display = 'none';
+    waitingForSasChoice = false;
+    showSasSelector = false;
+    if (choice === 'stationnement') {
+        stationReduit = true;
+        lightsOff = false;
+        setTimeout(function() {
+            showTerminusAfterDelay('reduit');
+        }, 4000);
+    } else if (choice === 'vers1TER') {
+        if (pendingSasSignal) {
+            queue.splice(1, queue.length - 1, CARRE_1TER);
+            pendingSasSignal = null;
+        }
+    }
+}
+
+function handleMissionSelect(m) { 
+    if (m === 'RET39') {
+        document.getElementById('ret39-selector').style.display = 'block';
+        return;
+    }
+    pendingMission = m;
+    document.getElementById('info-bubble').style.display = 'block';
+}
+
+function startRet39(type) {
+    document.getElementById('ret39-selector').style.display = 'none';
+    pendingMission = type;
+    document.getElementById('info-bubble').style.display = 'block';
+}
+
+function closeInfoAndStart() {
+    document.getElementById('info-bubble').style.display = 'none';
+    const m = pendingMission;
+    if (m === '1TT' || m === '1CM') {
+        document.getElementById('depart-selector').style.display = 'block';
+        return;
+    }
+    if (m === 'RET_GARGAN') { 
+        document.body.classList.remove('menu-active');
+        currentData = DB[m]; isReverse = false;
+        startM(currentData.startSi[0]);
+    } else if (m === 'RET39_MFM' || m === 'RET39_AULNAY') {
+        document.body.classList.remove('menu-active');
+        currentData = DB[m];
+        isReverse = true;
+        startM(currentData.startSi[0]);
+    } else {
+        showStartSelector(m);
+    }
+}
+
+function departChoice(type) {
+    document.getElementById('depart-selector').style.display = 'none';
+    pendingDepart = type;
+    const m = pendingMission;
+    document.body.classList.remove('menu-active');
+    currentData = DB[m];
+    const destinations = { "1TT": "Aulnay", "2TT": "Bondy", "1CM": "MFM", "2CM": "Bondy", "RET39": "Retournement", "RET_GARGAN": "Gargan (Retournement)" };
+    function initDisplay() {
+        document.getElementById('start-selector').style.display = 'none';
+        document.getElementById('dir-selector').style.display = 'none';
+        document.getElementById('menu').style.display = 'none';
+        document.getElementById('hud').style.display = 'block';
+        document.getElementById('btn-home').style.display = 'flex';
+        document.getElementById('btn-cabine').style.display = 'flex';
+        document.getElementById('btn-night').style.display = 'flex';
+        document.getElementById('hud-m').innerText = `${currentData.code} : ${destinations[currentData.code]}`;
+        document.getElementById('hud-v').innerText = "???";
+        resizeCanvas();
+        lightsOff = false; stationReduit = false;
+        pantographTarget = 1; pantographCurrent = 1;
+        waitingForSasChoice = false; showSasSelector = false;
+        pendingSasSignal = null;
+        is2BaSlowStart = false;
+        si62IsOpen = false;
+        approachingSI62 = false;
+        initRain();
+    }
+
+    if (type === 'SAS') {
+        isReverse = false;
+        queue = JSON.parse(JSON.stringify(currentData.steps));
+        initDisplay();
+        currentSiX = canvas.width * 0.60;
+        lastSiX = -999;
+        lastSiId = ""; lastSiGoal = "";
+        lastSiVisualGoal = "";
+        driving = false;
+        showAnswerOnSignal = false;
+        document.getElementById('si-label').innerText = queue[0].id;
+        document.getElementById('status').innerText = "Arrêt au signal.";
+        updateLampVisibility(queue[0].id);
+        updateStationLabel(queue[0].id);
+    } else if (type === '1TER') {
+        isReverse = false;
+        queue = JSON.parse(JSON.stringify(currentData.steps));
+        queue.unshift({ id: "SI 1", goal: "libre", v: "SORTIE 1TER", is1TerDepart: true });
+        initDisplay();
+        currentSiX = canvas.width * 0.60;
+        lastSiX = canvas.width * 0.12;
+        lastSiId = "CARRÉ 1TER";
+        lastSiGoal = "stop"; lastSiVisualGoal = "stop";
+        driving = false;
+        showAnswerOnSignal = false;
+        document.getElementById('si-label').innerText = "SI 1";
+        document.getElementById('status').innerText = "Arrêt au signal.";
+        updateLampVisibility("SI 1");
+        updateStationLabel("SI 1");
+    } else if (type === '2BA') {
+        isReverse = false;
+        const normalSteps = JSON.parse(JSON.stringify(currentData.steps));
+        const idx25 = normalSteps.findIndex(s => s.id === "SI 25");
+        const stepsAfter25 = idx25 >= 0 ? normalSteps.slice(idx25 + 1) : normalSteps;
+        queue = [
+            { id: "PANCARTE_ARRET_2BA", goal: "median", v: "PANCARTE ARRÊT", isPancarteArret: true },
+            { id: "SI 21", goal: "median", v: "1TT" },
+            { id: "SI 25", goal: "median", v: "1TT" },
+            ...stepsAfter25
+        ];
+        initDisplay();
+        currentSiX = canvas.width + 1000;
+        lastSiX = canvas.width * 0.07;
+        lastSiId = "CARRÉ 2BA";
+        lastSiGoal = "stop";
+        lastSiVisualGoal = "stop";
+        driving = false;
+        showAnswerOnSignal = false;
+        document.getElementById('si-label').innerText = "--";
+        document.getElementById('status').innerText = "Préparation au départ...";
+        updateLampVisibility(queue[0].id);
+        updateStationLabel(queue[0].id);
+        setTimeout(() => {
+            is2BaSlowStart = true;
+            driving = true;
+            document.getElementById('status').innerText = "En mouvement...";
+        }, 2000);
+    }
+}
+
+function appelPC() {
+    const btn = document.getElementById('appeler-pc-btn');
+    btn.disabled = true;
+    btn.style.opacity = '0.5';
+    document.getElementById('appeler-pc-msg').innerText = "📡 Appel en cours...";
+    document.getElementById('appeler-pc-sub').innerText = "";
+    setTimeout(() => {
+        document.getElementById('appeler-pc-msg').innerText = "✅ AUTORISATION PC";
+        document.getElementById('appeler-pc-sub').innerText = "Le PC t'autorise à franchir la pancarte arrêt.";
+        setTimeout(() => {
+            document.getElementById('appeler-pc-bubble').style.display = 'none';
+            btn.disabled = false;
+            btn.style.opacity = '1';
+            document.getElementById('appeler-pc-msg').innerText = "PANCARTE ARRÊT";
+            document.getElementById('appeler-pc-sub').innerText = "Appeler le PC pour obtenir l'autorisation de franchir la pancarte arrêt.";
+            if (queue.length === 0) return; // Sécurité si retour menu cliqué
+            const pancarte = queue.shift();
+            lastSiX = currentSiX;
+            lastSiId = pancarte.id;
+            lastSiGoal = pancarte.goal;
+            lastSiVisualGoal = pancarte.goal;
+            currentSiX = canvas.width + 1000;
+            driving = true;
+            document.getElementById('si-label').innerText = "--";
+            document.getElementById('status').innerText = "En mouvement...";
+            if (queue[0]) {
+                updateLampVisibility(queue[0].id);
+                updateStationLabel(queue[0].id);
+            }
+        }, 2000);
+    }, 1500);
+}
+
+function showStartSelector(m) {
+    currentData = DB[m];
+    isReverse = true;
+    const container = document.getElementById('selector-btns'); 
+    container.innerHTML = "";
+    currentData.startSi.forEach(si => {
+        const btn = document.createElement('button'); 
+        btn.className = "modal-btn"; 
+        btn.innerText = si;
+        btn.onclick = () => { if(m === "2CM") showDirSelector(si); else startM(si); };
+        container.appendChild(btn);
+    });
+    document.getElementById('start-selector').style.display = 'block';
+}
+
+function showDirSelector(si) {
+    document.getElementById('start-selector').style.display = 'none';
+    const container = document.getElementById('dir-btns');
+    container.innerHTML = "";
+    const dirs = ["SI 64", "SI 62"];
+    dirs.forEach(dir => {
+        const btn = document.createElement('button');
+        btn.className = "modal-btn";
+        btn.innerText = "Vers " + dir;
+        btn.onclick = () => { startM(si, dir); };
+        container.appendChild(btn);
+    });
+    document.getElementById('dir-selector').style.display = 'block';
+}
+
+function updateLampVisibility(siId) {
+    const lamps = document.getElementById('external-lamps');
+    const visibleIds = ["SI 68", "SI 66", "SI 63", "SI 65"];
+    lamps.style.display = visibleIds.some(id => siId && siId.includes(id)) ? 'flex' : 'none';
+}
+
+function startM(selectedSi, targetDir = null) {
+    document.body.classList.remove('menu-active'); 
+    document.getElementById('start-selector').style.display = 'none'; 
+    document.getElementById('dir-selector').style.display = 'none';
+    document.getElementById('menu').style.display = 'none';
+    document.getElementById('hud').style.display = 'block';
+    
+    document.querySelector('#pupitre-controls #btn-home').style.display = 'flex';
+    document.querySelector('#pupitre-controls #btn-cabine').style.display = 'flex';
+    document.querySelector('#pupitre-controls #btn-night').style.display = 'flex';
+    queue = JSON.parse(JSON.stringify(currentData.steps));
+    
+    mfmDepartureTarget = null;
+    if(targetDir) { 
+        if (queue[1] && queue[1].id === "IP01") { 
+            queue[2].id = targetDir;
+            if (targetDir === "SI 64") {
+                queue[2].goal = "median";
+                queue[2].v = "2CM";
+                queue[1].goal = "droite";
+            } else if (targetDir === "SI 62") {
+                queue[2].goal = "droite";
+                queue[2].v = "2CM";
+                queue[1].goal = "median";
+            }
+        } else {
+            queue[1].id = targetDir;
+            if (targetDir === "SI 64") {
+                queue[1].goal = "median";
+                queue[1].v = "2CM";
+            } else if (targetDir === "SI 62") {
+                queue[1].goal = "droite";
+                queue[1].v = "2CM";
+            }
+        }
+        if (selectedSi === "SI 68" || selectedSi === "SI 66") {
+            mfmDepartureTarget = targetDir;
+        }
+    }
+    
+    if(queue[0].id.includes("/")) { 
+        queue[0].id = selectedSi;
+        if(selectedSi === "SI 50" || selectedSi === "SI 52") {
+            queue[0].goal = "droite";
+        } else if (selectedSi === "SI 68" || selectedSi === "SI 66") {
+            if (targetDir === "SI 64") {
+                queue[0].goal = "droite";
+                queue[0].visualGoal = "median";
+                queue[0].expectedLamp = "droite";
+                queue[0].v = "2CM";
+            } else if (targetDir === "SI 62") {
+                queue[0].goal = "median";
+                queue[0].visualGoal = "median";
+                queue[0].expectedLamp = "gauche";
+                queue[0].v = "2CM"; 
+            } else {
+                queue[0].goal = "median";
+            }
+        } else {
+            queue[0].goal = "median";
+        }
+    }
+    
+    updateLampVisibility(queue[0].id);
+    const destinations = { "1TT": "Aulnay", "2TT": "Bondy", "1CM": "MFM", "2CM": "Bondy", "RET39": "Retournement", "RET_GARGAN": "Gargan (Retournement)" };
+    document.getElementById('hud-m').innerText = `${currentData.code} : ${destinations[currentData.code]}`;
+    document.getElementById('hud-v').innerText = "???";
+    updateStationLabel(queue[0].id); 
+    resizeCanvas();
+    initRain();
+    currentSiX = isReverse ? (canvas.width * 0.40) : (canvas.width * 0.60); 
+    lastSiX = -999;
+    driving = false; 
+    showAnswerOnSignal = false; 
+    document.getElementById('si-label').innerText = queue[0].id;
+    document.getElementById('status').innerText = "À l'arrêt.";
+    lightsOff = false;
+    stationReduit = false;
+    pantographTarget = 1;
+    pantographCurrent = 1;
+    waitingForSasChoice = false;
+    showSasSelector = false;
+    pendingSasSignal = null;
+    railScrollOffset = 0;
+    si62IsOpen = false;
+    approachingSI62 = false;
+}
+
+function updateStationLabel(siId) {
+    const banner = document.getElementById('station-banner');
+    if (!siId) { banner.style.display = 'none'; return;
+    }
+    
+    const shouldBeRight = (siId === "CARRÉ 1TER" || siId === "Voie 1TER" || siId === "CARRÉ 2BA" || siId === "Voie 2BA");
+    if (shouldBeRight) {
+        banner.classList.add('banner-right');
+    } else {
+        banner.classList.remove('banner-right');
+    }
+    
+    const siNum = siId.replace(/\D/g, ""); let text = "";
+    if (siNum === "14" || siNum === "12" || siId === "SI 2" || siId === "SI 4") text = "Quai d'arrivée";
+    else if (siNum === "15") text = "Quai de départ";
+    else if (siNum === "62" || siNum === "64") text = "Arboretum";
+    else if (siNum === "20") text = "Les Coquettiers"; 
+    else if (siNum === "23") text = "La remise à Jorelle";
+    else if (siNum === "25") text = "Allée de la Tour Rendez-vous";
+    else if (siNum === "26") text = "Les Pavillons-sous-Bois";
+    else if (siNum === "31") text = "Pavillons-sous-Bois";
+    else if (siNum === "42") text = "L'Abbaye";
+    else if (siNum === "47") text = "Lycée Henri-Sellier";
+    else if (["32", "30", "40", "41", "28", "43", "45", "39"].includes(siNum)) text = "Gargan";
+    else if (["11", "13"].includes(siNum)) text = "Sas de Bondy"; 
+    else if (["52", "50", "53"].includes(siNum) || siId === "HEURTOIR") text = "Aulnay-sous-Bois";
+    else if (siNum === "63" || siNum === "65") text = "ARBORETUM";
+    else if (["68", "66"].includes(siNum) || siId === "PANCARTE") text = "Hôpital de Montfermeil";
+    else if (siId === "PANCARTE_ARB") text = "ARBORETUM";
+    else if (siId === "1E") text = "Point de retournement";
+    else if (siId === "CARRÉ 2BA") text = "Voie 2BA";
+    else if (siId === "CARRÉ 1TER") text = "Voie 1TER";
+    else if (siNum === "1" || siId === "SI 1") text = "Voie 1TER";
+    if (text !== "") { banner.innerText = text; banner.style.display = 'block'; } else { banner.style.display = 'none';
+    }
+}
+
+function pre(p) { 
+    if(!driving && !isWaitingConfirmation && !showSasSelector) { 
+        if(queue[0] && queue[0].id === "1E") return;
+        if(queue[0] && ["SI 45", "SI 43", "SI 41"].includes(queue[0].id) && queue[0].isChangementBout) return;
+        document.getElementById('si-mobile').className = "pos-" + p;
+    } 
+}
+
+function re() { 
+    if(!driving && !isWaitingConfirmation && !showSasSelector) { 
+        if(queue[0] && queue[0].id === "1E") return;
+        if(queue[0] && ["SI 45", "SI 43", "SI 41"].includes(queue[0].id) && queue[0].isChangementBout) return;
+        document.getElementById('si-mobile').className = "pos-median";
+    } 
+}
+
+function ask(c) { 
+    if(driving || showSasSelector) return; 
+    if(queue[0] && queue[0].id === "1E") return;
+    if(queue[0] && ["SI 45", "SI 43", "SI 41"].includes(queue[0].id) && queue[0].isChangementBout) return;
+    pending = c;
+    isWaitingConfirmation = true;
+    document.getElementById('si-mobile').className = "pos-" + c; 
+    
+    const msgEl = document.getElementById('modal-msg');
+    if (queue[0] && queue[0].id === "SI 63" && c === "gauche") {
+        msgEl.innerHTML = "Tracer le 63 vers Q2 PJV donnera un terminus ARBORETUM.<br>CONFIRMER ?";
+        msgEl.style.fontSize = "12px";
+    } else {
+        msgEl.innerHTML = "CONFIRMER ?";
+        msgEl.style.fontSize = "14px";
+    }
+    document.getElementById('modal').style.display = 'block'; 
+}
+
+function executeChangementBout() {
+    document.getElementById('change-bout-bubble').style.display = 'none';
+    if (queue.length === 0) return; // Sécurité si retour menu cliqué
+    let oldSi = queue.shift();
+    isReverse = !isReverse;
+    let currentScale = canvas.width < 500 ? 0.6 : 1.0;
+    lastSiId = oldSi.id;
+    if (isReverse) {
+        currentSiX = canvas.width * 0.40;
+        lastSiX = canvas.width * 0.85 + (60 * currentScale);
+    } else {
+        currentSiX = canvas.width * 0.60;
+        lastSiX = (canvas.width * 0.15) - (60 * currentScale);
+    }
+    if (currentData && currentData.code === "RET_GARGAN") {
+        lastSiX = -999;
+    }
+    driving = false;
+    showAnswerOnSignal = false;
+    isWaitingConfirmation = false;
+    document.getElementById('lamp-L').classList.remove('lamp-on');
+    document.getElementById('lamp-R').classList.remove('lamp-on');
+    document.getElementById('si-display-box').className = "";
+    document.getElementById('si-sub-pos').innerText = "";
+    document.getElementById('si-frame').classList.remove('glow-green', 'glow-red', 'glow-white');
+    document.getElementById('si-mobile').className = "pos-median";
+    isPassingIp = false;
+    if (queue[0]) {
+        document.getElementById('si-label').innerText = queue[0].id;
+        updateLampVisibility(queue[0].id);
+        updateStationLabel(queue[0].id);
+    }
+    document.getElementById('status').innerText = "Changement de bout effectué.";
+    
+    lightsOff = false;
+    stationReduit = false;
+    pantographTarget = 1;
+    pantographCurrent = 1;
+    waitingForSasChoice = false;
+    showSasSelector = false;
+    pendingSasSignal = null;
+}
+
+function mfmQuaiChoice(choice) {
+    document.getElementById('mfm-quai-selector').style.display = 'none';
+    
+    document.getElementById('lamp-L').classList.remove('lamp-on');
+    document.getElementById('lamp-R').classList.remove('lamp-on');
+    if (choice === 'Q1') {
+        if(queue[1] && queue[1].id === "IP02") { 
+            queue[1].goal = "median";
+            queue[1].v = "VERS Q1 CM";
+        }
+        document.getElementById('lamp-R').classList.add('lamp-on');
+    } else if (choice === 'Q2') {
+        if(queue[1] && queue[1].id === "IP02") { 
+            queue[1].goal = "gauche";
+            queue[1].v = "VERS Q2 CM";
+        }
+        document.getElementById('lamp-L').classList.add('lamp-on');
+    }
+    
+    next(2000);
+}
+
+function confirmC(yes) {
+    document.getElementById('modal').style.display = 'none';
+    if(!yes) { isWaitingConfirmation = false; re(); return; }
+    if(queue.length === 0) return; // Sécurité si retour menu cliqué
+    
+    const si = queue[0];
+    const frame = document.getElementById('si-frame');
+    const mobile = document.getElementById('si-mobile'); const statusDiv = document.getElementById('status');
+    const pcOrderBadge = document.getElementById('si-pc-order');
+    
+    pcOrderBadge.style.display = 'none';
+    let isAlternativeRoute = false;
+    
+    if (si.id === "SI 1" && si.is1TerDepart) {
+        const is1TT = (currentData.code === "1TT");
+        let isCorrect = (pending !== "median");
+        let expectedGoal = is1TT ? "droite" : "gauche";
+
+        si.goal = pending;
+        if (pending === "droite") {
+            const targetSi = is1TT ? "SI 11" : "SI 13";
+            si.v = "VERS " + targetSi;
+            if (!is1TT) isAlternativeRoute = true;
+            if (queue[1] && (queue[1].id === "SI 11" || queue[1].id === "SI 13")) {
+                queue[1].id = targetSi;
+            }
+        } else if (pending === "gauche") {
+            const targetSi = is1TT ? "SI 13" : "SI 11";
+            si.v = "VERS " + targetSi;
+            if (is1TT) isAlternativeRoute = true;
+            if (queue[1] && (queue[1].id === "SI 11" || queue[1].id === "SI 13")) {
+                queue[1].id = targetSi;
+            }
+        } else {
+            si.v = "ERREUR";
+        }
+        
+        totalSiChecked++;
+        if (isCorrect) correctSiCount++;
+        document.getElementById('accuracy-gauge').innerText = `RÉUSSITE : ${Math.round((correctSiCount / totalSiChecked) * 100)}%`;
+        
+        if (pending === "median") {
+            addTrophy(si.id, expectedGoal, false);
+        } else {
+            addTrophy(si.id, pending, true);
+        }
+        
+        showAnswerOnSignal = true;
+        if (isCorrect) {
+            if (isAlternativeRoute) {
+                pcOrderBadge.style.display = 'block';
+            }
+            document.getElementById('si-display-box').className = "res-correct";
+            document.getElementById('si-sub-pos').innerText = pending;
+            document.getElementById('si-sub-details').innerText = si.v;
+            document.getElementById('hud-v').innerText = si.v;
+            frame.classList.add('glow-white');
+            next(2000);
+        } else {
+            document.getElementById('si-display-box').className = "res-error";
+            document.getElementById('si-sub-pos').innerText = pending;
+            frame.classList.add('glow-red');
+            setTimeout(() => {
+                frame.classList.remove('glow-red');
+                document.getElementById('si-display-box').className = "res-correction";
+                document.getElementById('si-sub-pos').innerText = expectedGoal; 
+                document.getElementById('si-mobile').className = "pos-" + expectedGoal; 
+        
+                frame.classList.add('glow-green');
+                next(4000);
+        
+            }, 1500);
+        }
+        return;
+    }
+
+    if (si.id === "SI 20" && pending === "gauche") {
+        si.goal = "gauche";
+        si.v = "VERS 2BA";
+        queue.splice(1, queue.length - 1, CARRE_SIGNAL);
+    } else if (si.id === "SI 53") {
+        if (pending === "gauche" || pending === "droite") {
+            si.goal = pending;
+        }
+    } else if (si.id === "SI 14") {
+        if (currentData.code === "2TT" && pending === "droite") {
+            si.goal = "droite";
+            isAlternativeRoute = true;
+        } else if (currentData.code === "2CM" && pending === "gauche") {
+            si.goal = "gauche";
+            isAlternativeRoute = true;
+        }
+    } else if (si.id === "SI 63" && pending === "gauche") {
+        si.goal = "gauche";
+    } else if (si.id === "SI 39" && pendingMission === "RET39_AULNAY") {
+        if (pending === "droite" || pending === "median") {
+            si.goal = pending;
+        }
+    } else if (si.id === "SI 31" && pendingMission === "RET_GARGAN") {
+        si.goal = pending;
+        if (si.goal === "gauche") {
+            si.v = "VOIE C";
+            queue.splice(1, queue.length - 1, { id: "SI 45", goal: "median", v: "CHGT BOUT", isChangementBout: true }, { id: "SI 32", goal: "median", v: "VERS 2TT", isEnd: true });
+        } else if (si.goal === "median") {
+            si.v = "VOIE B";
+            queue.splice(1, queue.length - 1, { id: "SI 43", goal: "median", v: "CHGT BOUT", isChangementBout: true }, { id: "SI 30", goal: "droite", v: "VERS 2TT", isEnd: true });
+        } else if (si.goal === "droite") {
+            si.v = "VOIE A";
+            queue.splice(1, queue.length - 1, { id: "SI 41", goal: "median", v: "CHGT BOUT", isChangementBout: true }, { id: "SI 28", goal: "droite", v: "VERS 2TT", isEnd: true });
+        }
+    }
+
+    let isCorrect = (pending === si.goal);
+    if (si.id === "SI 53") {
+        si.v = (si.goal === "gauche") ? "QUAI 2" : "QUAI 1";
+        queue.splice(1, queue.length - 1, { id: "HEURTOIR", goal: "median", v: "TERMINUS", isEnd: true });
+    } else if (si.id === "SI 14") {
+        if (si.goal === "gauche") {
+            si.v = "SAS 1";
+            queue.splice(1, queue.length - 1, { id: "SI 2", goal: "median", v: "SAS" });
+        } else if (si.goal === "droite") {
+            si.v = "SAS 2";
+            queue.splice(1, queue.length - 1, { id: "SI 4", goal: "median", v: "SAS" });
+        }
+    } else if (si.id === "SI 63") {
+        if (si.goal === "gauche") {
+            si.v = "Q2 PJV";
+            queue.splice(1, queue.length - 1, { id: "PANCARTE_ARB", goal: "median", v: "TERMINUS", isEnd: true });
+        } else {
+            si.v = "Q1 PJV";
+        }
+    } else if (si.id === "SI 39" && pendingMission === "RET39_AULNAY") {
+        if (si.goal === "droite") {
+            si.v = "VERS VOIE A";
+            queue.splice(1, queue.length - 1, { id: "SI 41", goal: "median", v: "1TT", isEnd: true });
+        } else if (si.goal === "median") {
+            si.v = "VERS VOIE B";
+            queue.splice(1, queue.length - 1, { id: "SI 43", goal: "droite", v: "1TT", isEnd: true });
+        }
+    } else if (si.id === "SI 20" && si.goal === "gauche") {
+        si.v = "VERS 2BA";
+    } else if (si.id === "SI 2" || si.id === "SI 4") {
+        si.v = "1 TER";
+    }
+
+    document.getElementById('hud-v').innerText = si.v;
+    document.getElementById('si-sub-details').innerText = si.v;
+    const lampL = document.getElementById('lamp-L'), lampR = document.getElementById('lamp-R');
+    const applyLamps = () => {
+        if (si.expectedLamp) {
+            if (si.expectedLamp === "droite") lampR.classList.add('lamp-on');
+            else if (si.expectedLamp === "gauche") lampL.classList.add('lamp-on');
+        } else if(si.id === "SI 63") {
+            if(pending === "median") lampR.classList.add('lamp-on');
+            else if (pending === "gauche") lampL.classList.add('lamp-on'); 
+        } else {
+            if(si.goal === "gauche") lampL.classList.add('lamp-on');
+            else if(si.goal === "droite") lampR.classList.add('lamp-on');
+        }
+    };
+
+    totalSiChecked++; if(isCorrect) correctSiCount++;
+    document.getElementById('accuracy-gauge').innerText = `RÉUSSITE : ${Math.round((correctSiCount / totalSiChecked) * 100)}%`;
+    addTrophy(si.id, si.visualGoal || si.goal, isCorrect);
+    
+    showAnswerOnSignal = true;
+    if(isCorrect) {
+        if ((si.id === "SI 41" || si.id === "SI 43") && currentData.code === "RET39") {
+            document.getElementById('terminus-title').innerText = "RETOURNEMENT SI 39 VALIDÉ";
+        }
+        if ((si.id === "SI 32" || si.id === "SI 30" || si.id === "SI 28") && currentData.code === "RET_GARGAN") {
+            document.getElementById('terminus-title').innerText = "RETOURNEMENT GARGAN RÉUSSI";
+        }
+
+        if(si.isChangementBout) {
+            statusDiv.innerHTML = `<span class="badge-res badge-correct">CORRECT</span>`;
+            document.getElementById('si-display-box').className = "res-correct";
+            document.getElementById('si-sub-pos').innerText = pending;
+            frame.classList.add('glow-white');
+            applyLamps(); 
+            setTimeout(() => {
+                document.getElementById('change-bout-bubble').style.display = 'block';
+            }, 1000);
+            return;
+        }
+
+        if(isAlternativeRoute) { pcOrderBadge.style.display = 'block';
+        }
+        statusDiv.innerHTML = `<span class="badge-res badge-correct">CORRECT</span>`;
+        document.getElementById('si-display-box').className = "res-correct";
+        document.getElementById('si-sub-pos').innerText = pending;
+        frame.classList.add('glow-white');
+        applyLamps(); 
+        
+        if (si.id === "CARRÉ 2BA") {
+            document.getElementById('stationnement-selector').style.display = 'block';
+        } else if (si.id === "CARRÉ 1TER") {
+            setTimeout(function() {
+                showTerminusAfterDelay('1TER');
+            }, 4000);
+        } else if (si.id === "SI 65" && pending === "median") {
+            setTimeout(() => {
+                document.getElementById('mfm-quai-selector').style.display = 'block';
+            }, 1000);
+        } else if (!waitingForSasChoice && !showSasSelector) {
+            next(2000);
+        }
+    } else {
+        statusDiv.innerHTML = `<span class="badge-res badge-error">ERREUR DE DIRECTION</span>`;
+        document.getElementById('si-display-box').className = "res-error"; 
+        document.getElementById('si-sub-pos').innerText = pending; frame.classList.add('glow-red'); 
+        setTimeout(() => { 
+            frame.classList.remove('glow-red'); mobile.className = "pos-" + si.goal; 
+            statusDiv.innerHTML = `<span class="badge-res badge-correction">CORRECTION</span>`;
+            document.getElementById('si-sub-pos').innerText = si.goal; 
+            document.getElementById('si-display-box').className = "res-correction"; 
+            frame.classList.add('glow-green'); applyLamps(); 
+            
+            next(4000); 
+        }, 1500);
+    }
+}
+
+function addTrophy(id, goal, isSuccess) {
+    const room = document.getElementById('trophy-room'); 
+    const card = document.createElement('div'); 
+    card.className = 'trophy-card';
+    let traceHtml = "";
+    if (goal === "median") traceHtml = '<div class="trace-mini" style="width:2px; height:12px; top:6px; left:11px"></div>';
+    else if (goal === "gauche") traceHtml = '<div class="trace-mini" style="width:2px; height:8px; bottom:6px; left:11px"></div><div class="trace-mini" style="width:2px; height:8px; top:5px; left:8px; transform:rotate(-45deg)"></div>';
+    else if (goal === "droite") traceHtml = '<div class="trace-mini" style="width:2px; height:8px; bottom:6px; left:11px"></div><div class="trace-mini" style="width:2px; height:8px; top:5px; left:14px; transform:rotate(45deg)"></div>';
+    else if (goal === "stop") traceHtml = '<div class="trace-mini" style="width:10px; height:2px; top:11px; left:7px"></div><div class="trace-mini" style="width:2px; height:10px; top:7px; left:11px"></div>';
+    let isSpecial = SPECIAL_SI.includes(id);
+    let isIp = ["IP01", "IP02"].includes(id);
+    let iconClass = "si-icon-mini";
+    let statusDotHtml = "";
+    if (isSpecial) {
+        iconClass += " spec";
+        statusDotHtml = '<div class="status-dot-mini" style="background:transparent; border:none; font-size:10px; line-height:1; top:-6px; right:-6px; text-shadow: 0 0 2px rgba(0,0,0,0.8);">⚡</div>';
+    } else if (isIp) {
+        statusDotHtml = `<div class="status-dot-mini" style="background:#007aff"></div>`;
+    } else {
+        const statusColor = isSuccess ? 'var(--success)' : 'var(--danger)';
+        if (!isSuccess) iconClass += " err";
+        statusDotHtml = `<div class="status-dot-mini" style="background:${statusColor}"></div>`;
+    }
+    let displayId = id.replace('SI ', '');
+    if (id === "CARRÉ 2BA") displayId = "2BA";
+    if (id === "CARRÉ 1TER") displayId = "1TER";
+    card.innerHTML = `<div class="${iconClass}">${traceHtml}${statusDotHtml}</div><div class="si-label-mini">${displayId}</div>`;
+    room.appendChild(card);
+}
+
+function next(delay) {
+    const frame = document.getElementById('si-frame');
+    setTimeout(() => {
+        if (queue.length === 0) return; // Protection si menu cliqué pendant le délai
+        const oldSi = queue.shift();
+        document.getElementById('lamp-L').classList.remove('lamp-on'); 
+        document.getElementById('lamp-R').classList.remove('lamp-on');
+        document.getElementById('si-display-box').className = ""; 
+        document.getElementById('si-sub-pos').innerText = "";
+        document.getElementById('si-sub-details').innerText = "";
+        document.getElementById('si-pc-order').style.display = 'none';
+        frame.classList.remove('glow-green', 'glow-red', 'glow-white'); 
+        document.getElementById('si-mobile').className = "pos-median"; 
+       
+        isWaitingConfirmation = false;
+       
+        lastSiX = currentSiX; 
+        lastSiId = oldSi.id; 
+        lastSiGoal = oldSi.goal;
+        lastSiVisualGoal = oldSi.visualGoal || oldSi.goal;
+
+        if (pendingDepart === '1TER' && (oldSi.id === "SI 1")) {
+            pendingDepart = null;
+        }
+       
+        if(oldSi.isEnd) { 
+            if (currentData && currentData.code === "RET_GARGAN") {
+                document.getElementById('si-label').innerText = "--";
+                document.getElementById('status').innerText = "En mouvement...";
+                document.getElementById('station-banner').style.display = 'none';
+                currentSiX = isReverse ? -2000 : (canvas.width + 2000);
+                showAnswerOnSignal = false;
+                driving = true;
+                setTimeout(() => {
+                    driving = false;
+                    document.getElementById('terminus').style.display = 'flex';
+                }, 3500);
+            } else {
+                setTimeout(() => { driving = false; document.getElementById('terminus').style.display = 'flex'; }, 1000);
+            }
+        }
+        else {
+            document.getElementById('si-label').innerText = "--";
+            document.getElementById('status').innerText = "En mouvement...";
+            document.getElementById('station-banner').style.display = 'none'; 
+            currentSiX = isReverse ? -1000 : (canvas.width + 1000);
+            showAnswerOnSignal = false;
+            driving = true;
+        }
+    }, delay);
+}
+
+function autoPassIp() {
+    let passedIp = queue.shift();
+    if (!passedIp) return;
+    lastSiX = currentSiX;
+    lastSiId = passedIp.id;
+    lastSiGoal = passedIp.goal;
+    lastSiVisualGoal = passedIp.goal;
+    currentSiX = isReverse ? -1000 : (canvas.width + 1000);
+    
+    isPassingIp = true;
+    
+    document.getElementById('si-label').innerText = passedIp.id;
+    document.getElementById('si-sub-pos').innerText = "INDICATEUR";
+    document.getElementById('si-sub-details').innerText = "DE POSITION";
+    document.getElementById('si-display-box').className = "res-ip";
+    document.getElementById('status').innerHTML = `<span style="color:#007aff; font-weight:bold; text-shadow:0 0 5px #007aff">🔵 IP FRANCHI 🔵</span>`;
+    updateStationLabel(passedIp.id);
+    addTrophy(passedIp.id, passedIp.goal, true);
+    setTimeout(() => {
+        isPassingIp = false;
+        document.getElementById('si-display-box').className = "";
+        document.getElementById('si-sub-pos').innerText = "";
+        document.getElementById('si-sub-details').innerText = "";
+        if(driving) {
+            document.getElementById('si-label').innerText = "--";
+            document.getElementById('status').innerText = "En mouvement...";
+            document.getElementById('station-banner').style.display = 'none';
+        }
+    }, 3000);
+    if(queue.length === 0) {
+        driving = false;
+        setTimeout(() => { document.getElementById('terminus').style.display = 'flex'; }, 3500);
+    } else {
+        updateLampVisibility(queue[0].id);
+    }
+}
+
+function autoPassSpecial() {
+    let passedSi = queue.shift();
+    if (!passedSi) return;
+    lastSiX = currentSiX;
+    lastSiId = passedSi.id;
+    lastSiGoal = passedSi.goal;
+    lastSiVisualGoal = passedSi.goal;
+    currentSiX = isReverse ? -1000 : (canvas.width + 1000);
+    lightningEffectTimer = 180;
+    isPassingSpecial = true;
+    lightsOff = true;
+    stationReduit = false;
+    
+    document.getElementById('si-label').innerText = passedSi.id;
+    document.getElementById('si-sub-pos').innerText = "COUPEZ";
+    document.getElementById('si-sub-details').innerText = "COURANT";
+    document.getElementById('si-display-box').className = "res-special";
+    document.getElementById('status').innerHTML = `<span style="color:#FFD700; font-weight:bold; text-shadow:0 0 5px #FFD700">⚡ COUPEZ COURANT PASSÉ ⚡</span>`;
+    updateStationLabel(passedSi.id);
+    addTrophy(passedSi.id, passedSi.goal, true);
+    setTimeout(() => {
+        isPassingSpecial = false;
+        document.getElementById('si-display-box').className = "";
+        document.getElementById('si-sub-pos').innerText = "";
+        document.getElementById('si-sub-details').innerText = "";
+        if(driving) {
+            document.getElementById('si-label').innerText = "--";
+            document.getElementById('status').innerText = "En mouvement...";
+            document.getElementById('station-banner').style.display = 'none';
+        }
+    }, 3000);
+    setTimeout(() => {
+        lightsOff = false;
+    }, 2000);
+    if(queue.length === 0) {
+        driving = false;
+        setTimeout(() => { document.getElementById('terminus').style.display = 'flex'; }, 3500);
+    } else {
+        updateLampVisibility(queue[0].id);
+    }
+}
+
+function autoPass2Ba() {
+    let passedSi = queue.shift();
+    if (!passedSi) return;
+    lastSiX = currentSiX;
+    lastSiId = passedSi.id;
+    lastSiGoal = passedSi.goal;
+    lastSiVisualGoal = passedSi.goal;
+    currentSiX = isReverse ? -1000 : (canvas.width + 1000);
+
+    document.getElementById('si-label').innerText = passedSi.id;
+    document.getElementById('si-sub-pos').innerText = passedSi.goal.toUpperCase();
+    document.getElementById('si-sub-details').innerText = passedSi.v;
+    document.getElementById('si-display-box').className = "res-correct";
+    document.getElementById('status').innerHTML = `<span style="color:#FF8C00; font-weight:bold;">✅ ${passedSi.id} FRANCHI</span>`;
+    updateStationLabel(passedSi.id);
+    addTrophy(passedSi.id, passedSi.goal, true);
+    setTimeout(() => {
+        document.getElementById('si-display-box').className = "";
+        document.getElementById('si-sub-pos').innerText = "";
+        document.getElementById('si-sub-details').innerText = "";
+        if(driving) {
+            document.getElementById('si-label').innerText = "--";
+            document.getElementById('status').innerText = "En mouvement...";
+            document.getElementById('station-banner').style.display = 'none';
+        }
+    }, 2500);
+    if(queue.length === 0) {
+        driving = false;
+        setTimeout(() => { document.getElementById('terminus').style.display = 'flex'; }, 3500);
+    } else {
+        updateLampVisibility(queue[0].id);
+    }
+}
+
+function updateLogic() {
+    if(!driving) { 
+        particles = particles.filter(p => p.life > 0);
+        particles.forEach(p => p.update());
+        lightningStrikes = lightningStrikes.filter(l => l.life > 0);
+        lightningStrikes.forEach(l => l.update());
+        return;
+    }
+    
+    let is2BaPass = queue[0] && queue[0].is2BaAutoPass;
+    let isPancarteArret = queue[0] && queue[0].isPancarteArret;
+    let isSpecial = queue[0] && SPECIAL_SI.includes(queue[0].id);
+    let isIp = queue[0] && queue[0].isIp;
+    let targetX = isReverse ? canvas.width * 0.40 : canvas.width * 0.60;
+    
+    if (queue[0] && (queue[0].id === "CARRÉ 2BA" || queue[0].id === "CARRÉ 1TER")) {
+        let offset = cabineView ? Math.max(280, canvas.width * 0.35) : 120;
+        targetX = isReverse ? (canvas.width * 0.40 - offset) : (canvas.width * 0.60 + offset);
+    } else if (queue[0] && queue[0].id === "HEURTOIR") {
+        let offsetH = cabineView ? 700 : 180;
+        targetX = isReverse ? (canvas.width * 0.40 - offsetH) : (canvas.width * 0.60 + offsetH);
+    }
+    
+    let dist = Math.abs(currentSiX - targetX);
+    let speed;
+    if (isPassingSpecial || isPassingIp) {
+        speed = 2;
+    } else if ((isSpecial || isIp || is2BaPass) && dist < 300) {
+        speed = 2.5;
+    } else if (is2BaSlowStart) {
+        speed = 3;
+    } else {
+        speed = 8;
+    }
+
+    if (isPancarteArret && dist < 50) {
+        is2BaSlowStart = false;
+    }
+
+    if(isReverse) {
+        currentSiX += speed;
+        lastSiX += speed;
+        wheelAngle -= 0.30;
+        decorX += speed * 0.5;
+        if(queue[0] && currentSiX >= targetX) {
+            if(isSpecial) autoPassSpecial();
+            else if(isIp) autoPassIp();
+            else if(is2BaPass) autoPass2Ba();
+            else stopDriving();
+        }
+    } else {
+        currentSiX -= speed;
+        lastSiX -= speed; wheelAngle += 0.30;
+        decorX -= speed * 0.5;
+        if(queue[0] && currentSiX <= targetX) {
+            if(isSpecial) autoPassSpecial();
+            else if(isIp) autoPassIp();
+            else if(is2BaPass) autoPass2Ba();
+            else stopDriving();
+        }
+    }
+    
+    if (lightningEffectTimer > 0) lightningEffectTimer--;
+    particles.forEach(p => p.update());
+    particles = particles.filter(p => p.life > 0);
+    lightningStrikes.forEach(l => l.update());
+    lightningStrikes = lightningStrikes.filter(l => l.life > 0);
+    if(lastSiX < -500 || lastSiX > canvas.width + 500) lastSiX = -999;
+    document.getElementById('urban-bg').style.backgroundPosition = decorX + 'px 0';
+}
+
+function stopDriving() { 
+    driving = false;
+    si62IsOpen = false;
+    document.getElementById('si-label').innerText = queue[0].id; 
+    updateLampVisibility(queue[0].id);
+    updateStationLabel(queue[0].id);
+    if (queue[0] && ["PANCARTE", "PANCARTE_ARB", "HEURTOIR"].includes(queue[0].id)) {
+        document.getElementById('status').innerText = "Terminus atteint.";
+        setTimeout(() => { document.getElementById('terminus').style.display = 'flex'; }, 4000);
+    } else if (queue[0] && queue[0].isPancarteArret) {
+        document.getElementById('status').innerText = "Arrêt devant la pancarte.";
+        setTimeout(() => {
+            document.getElementById('appeler-pc-bubble').style.display = 'block';
+        }, 500);
+    } else if (queue[0] && (queue[0].id === "SI 2" || queue[0].id === "SI 4")) {
+        document.getElementById('status').innerText = "Arrêt au signal. Tracez l'itinéraire.";
+        pendingSasSignal = queue[0];
+        setTimeout(() => {
+            showSasSelector = true;
+            document.getElementById('sas-selector').style.display = 'block';
+        }, 500);
+    } else if (queue[0] && queue[0].isChangementBout) {
+        document.getElementById('status').innerText = `Arrêt au ${queue[0].id}.`;
+        setTimeout(() => { document.getElementById('change-bout-bubble').style.display = 'block'; }, 800);
+    } else if (queue[0] && queue[0].id === "1E") {
+        document.getElementById('status').innerText = "Arrêt à la pancarte 1E.";
+        setTimeout(() => { document.getElementById('change-bout-bubble').style.display = 'block'; }, 800);
+    } else if (queue[0] && queue[0].id === "CARRÉ 2BA") {
+        document.getElementById('status').innerText = "Arrêt au carré. Voie 2BA.";
+        document.getElementById('stationnement-selector').style.display = 'block';
+    } else if (queue[0] && queue[0].id === "CARRÉ 1TER") {
+        document.getElementById('status').innerText = "Arrêt au carré. Voie 1TER.";
+        setTimeout(function() {
+            showTerminusAfterDelay('1TER');
+        }, 4000);
+    } else {
+        document.getElementById('status').innerText = "Arrêt au signal.";
+    }
+}
+
+function draw() {
+    if (cabineView) { drawCabine(); return; }
+    updateLogic(); 
+    ctx.clearRect(0,0,canvas.width, canvas.height);
+    const groundY = canvas.height - 30;
+    const scale = canvas.width < 500 ? 0.6 : 1.0;
+    const getOppositeInfo = (id) => {
+        if (id === "SI 45") return { opp: "SI 32", dir: -1 };
+        if (id === "SI 43") return { opp: "SI 30", dir: -1 };
+        if (id === "SI 41") return { opp: "SI 28", dir: -1 };
+        if (id === "SI 32") return { opp: "SI 45", dir: 1 };
+        if (id === "SI 30") return { opp: "SI 43", dir: 1 };
+        if (id === "SI 28") return { opp: "SI 41", dir: 1 };
+        return null;
+    };
+    const drawOpposite = (baseId, baseX) => {
+        if (currentData && currentData.code === "RET_GARGAN") {
+            let info = getOppositeInfo(baseId);
+            if (info) {
+                let bx = baseX + info.dir * ((canvas.width * 0.45) + (60 * scale));
+                drawSignal(bx, info.opp, scale, groundY, false, null, false, true);
+            }
+        }
+    };
+    ctx.fillStyle = '#3E4247'; 
+    ctx.fillRect(0, groundY, canvas.width, 30);
+    ctx.fillStyle = '#A67B5B';
+    let sleeperWidth = 10 * scale;
+    let sleeperSpacing = 30 * scale;
+    let sleeperHeight = 18;
+    let sleeperY = groundY + 3;
+    let offsetX = decorX % sleeperSpacing;
+    if (offsetX > 0) offsetX -= sleeperSpacing;
+    for (let x = offsetX; x < canvas.width + sleeperSpacing; x += sleeperSpacing) {
+        ctx.fillRect(x, sleeperY, sleeperWidth, sleeperHeight);
+    }
+
+    ctx.fillStyle = '#B0BEC5';
+    ctx.fillRect(0, groundY + 5, canvas.width, 3);
+    ctx.fillStyle = '#B0BEC5';
+    ctx.fillRect(0, groundY + 15, canvas.width, 3);
+
+    if (isNightMode) {
+        ctx.fillStyle = 'rgba(10, 15, 30, 0.85)';
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+    }
+
+    const lastSiIsVisible = (lastSiX > -500 && lastSiX < canvas.width + 500);
+    if(lastSiIsVisible) {
+        drawSignal(lastSiX, lastSiId, scale, groundY, true, lastSiVisualGoal, false, false);
+        drawOpposite(lastSiId, lastSiX);
+    }
+
+    if(queue[0]) {
+        if (!driving && PARALLEL_SIGNALS[queue[0].id]) {
+            PARALLEL_SIGNALS[queue[0].id].forEach(p => {
+                const px = currentSiX + (p.offset * 70 * scale);
+                drawSignal(px, p.id, scale * 0.85, groundY, false, null, true);
+            });
+        }
+        
+        if (currentData && currentData.code === "RET39" && queue[0].id === "1E") {
+            let si39X = currentSiX + (canvas.width * 0.45) + (60 * scale);
+            drawSignal(si39X, "SI 39", scale, groundY, false, null, false, true);
+        }
+        
+        if (queue[0].id === "CARRÉ 1TER") {
+            let offset = isReverse ? (canvas.width * 0.55) : -(canvas.width * 0.55);
+            let si1X = currentSiX + offset;
+            let si1IsBack = driving;
+            drawSignal(si1X, "SI 1", scale, groundY, false, null, false, si1IsBack);
+        }
+
+        drawOpposite(queue[0].id, currentSiX);
+        let showSim = showAnswerOnSignal; 
+        drawSignal(currentSiX, queue[0].id, scale, groundY, showSim, queue[0].visualGoal || queue[0].goal);
+    }
+    
+    particles.forEach(p => p.draw(ctx));
+    lightningStrikes.forEach(l => l.draw(ctx));
+    ctx.save();
+    if(isReverse) { ctx.translate(canvas.width, 0);
+        ctx.scale(-1, 1);
+    }
+    
+    const tw = 200 * scale, th = 50 * scale, tx = canvas.width * 0.15, ty = groundY + 10 - th;
+    const noseSlant = 18 * scale;
+    const tailSlant = 18 * scale; 
+    const roofR = 6 * scale;
+    const buildBodyPath = () => {
+        ctx.beginPath();
+        ctx.moveTo(tx, ty + th);
+        ctx.lineTo(tx, ty + th * 0.35); 
+        ctx.lineTo(tx + tailSlant, ty); 
+        ctx.lineTo(tx + tw - noseSlant, ty);
+        ctx.lineTo(tx + tw, ty + th * 0.35);
+        ctx.lineTo(tx + tw, ty + th);
+        ctx.closePath();
+    };
+
+    ctx.save();
+    ctx.shadowColor = 'rgba(0, 0, 0, 0.3)';
+    ctx.shadowBlur = 8 * scale;
+    ctx.shadowOffsetY = 3 * scale;
+
+    buildBodyPath();
+    ctx.fillStyle = "#E2E3E7";
+    ctx.fill();
+    
+    ctx.save();
+    ctx.clip(); 
+
+    ctx.fillStyle = "#92C0E4";
+    ctx.fillRect(tx, ty + (th * 0.14), tw, th * 0.04);
+    const glassY = ty + (th * 0.20);
+    const glassH = th * 0.45;
+    const glassGrad = ctx.createLinearGradient(tx, glassY, tx, glassY + glassH);
+    glassGrad.addColorStop(0,   'rgba(15, 20, 30, 0.92)');
+    glassGrad.addColorStop(0.3, 'rgba(8, 12, 20, 0.98)');
+    glassGrad.addColorStop(0.7, 'rgba(10, 15, 25, 0.96)');
+    glassGrad.addColorStop(1,   'rgba(20, 28, 40, 0.90)');
+    ctx.fillStyle = glassGrad;
+    ctx.fillRect(tx, glassY, tw, glassH);
+    const ref1 = ctx.createLinearGradient(tx, glassY, tx, glassY + glassH * 0.45);
+    ref1.addColorStop(0,   'rgba(255, 255, 255, 0.18)');
+    ref1.addColorStop(0.4, 'rgba(180, 210, 255, 0.09)');
+    ref1.addColorStop(1,   'rgba(255, 255, 255, 0.0)');
+    ctx.fillStyle = ref1;
+    ctx.fillRect(tx, glassY, tw, glassH * 0.45);
+
+    const ref2 = ctx.createLinearGradient(tx, glassY, tx + tw, glassY);
+    ref2.addColorStop(0,   'rgba(255,255,255,0.0)');
+    ref2.addColorStop(0.2, 'rgba(200,230,255,0.22)');
+    ref2.addColorStop(0.5, 'rgba(255,255,255,0.30)');
+    ref2.addColorStop(0.8, 'rgba(200,230,255,0.18)');
+    ref2.addColorStop(1,   'rgba(255,255,255,0.0)');
+    ctx.fillStyle = ref2;
+    ctx.fillRect(tx, glassY, tw, glassH * 0.06);
+
+    const ref3 = ctx.createLinearGradient(tx, glassY + glassH * 0.75, tx, glassY + glassH);
+    ref3.addColorStop(0,   'rgba(80,130,200,0.0)');
+    ref3.addColorStop(1,   'rgba(80,130,200,0.10)');
+    ctx.fillStyle = ref3;
+    ctx.fillRect(tx, glassY + glassH * 0.75, tw, glassH * 0.25);
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(tx, glassY, tw, glassH);
+    ctx.clip();
+    const diagGrad = ctx.createLinearGradient(tx + tw * 0.1, glassY, tx + tw * 0.45, glassY + glassH);
+    diagGrad.addColorStop(0,   'rgba(255,255,255,0.0)');
+    diagGrad.addColorStop(0.4, 'rgba(255,255,255,0.07)');
+    diagGrad.addColorStop(0.5, 'rgba(255,255,255,0.13)');
+    diagGrad.addColorStop(0.6, 'rgba(255,255,255,0.05)');
+    diagGrad.addColorStop(1,   'rgba(255,255,255,0.0)');
+    ctx.fillStyle = diagGrad;
+    ctx.fillRect(tx, glassY, tw, glassH);
+    ctx.restore();
+    
+    ctx.fillStyle = "#777B7E";
+    ctx.fillRect(tx, ty + (th * 0.65), tw, th * 0.35);
+    ctx.strokeStyle = "#92C0E4";
+    ctx.lineWidth = 1.5 * scale;
+    ctx.beginPath();
+    ctx.moveTo(tx, ty + (th * 0.20));
+    ctx.lineTo(tx + tw, ty + (th * 0.20));
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(tx, ty + (th * 0.65));
+    ctx.lineTo(tx + tw, ty + (th * 0.65));
+    ctx.stroke();
+    
+    ctx.restore(); 
+
+    ctx.strokeStyle = "#92C0E4";
+    ctx.lineWidth = 2 * scale;
+    buildBodyPath();
+    ctx.stroke();
+    ctx.restore(); 
+    
+    const doorW = 12*scale, doorH = 34*scale, doorY = ty + 18*scale;
+    const doors = [tx + 40*scale, tx + 84*scale, tx + 128*scale, tx + 172*scale];
+    doors.forEach(dx => {
+        ctx.fillStyle = "#E2E3E7";
+        ctx.fillRect(dx - 1, doorY, doorW + 2, doorH);
+        ctx.strokeStyle = "#777B7E";
+        ctx.lineWidth = 0.8 * scale;
+        ctx.strokeRect(dx - 1, doorY, doorW + 2, doorH);
+        ctx.fillStyle = "#2a2a3e";
+        ctx.fillRect(dx + 1*scale, doorY + 3*scale, doorW - 2*scale, doorH * 0.35);
+        ctx.fillStyle = "#c9b16b";
+        ctx.fillRect(dx + doorW/2 - 1, doorY + doorH/2 - 2, 2, 6);
+        ctx.beginPath(); 
+        ctx.strokeStyle = "#92C0E4";
+        ctx.lineWidth = 1.2 * scale;
+        ctx.moveTo(dx + doorW/2, doorY);
+        ctx.lineTo(dx + doorW/2, doorY + doorH);
+        ctx.stroke();
+    });
+    const frontLightX = tx + tw, frontLightY = ty + th - 10 * scale;
+    if (lightsOff) {
+        ctx.fillStyle = "#331111";
+        ctx.beginPath();
+        ctx.arc(frontLightX, frontLightY, 3, 0, Math.PI*2);
+        ctx.fill();
+    } else if (stationReduit) {
+        const glowRedFront = ctx.createRadialGradient(frontLightX, frontLightY, 0, frontLightX, frontLightY, 20);
+        glowRedFront.addColorStop(0, 'rgba(255, 0, 0, 0.8)');
+        glowRedFront.addColorStop(1, 'rgba(255, 0, 0, 0)');
+        ctx.fillStyle = glowRedFront;
+        ctx.beginPath();
+        ctx.arc(frontLightX, frontLightY, 20, 0, Math.PI*2);
+        ctx.fill();
+        ctx.fillStyle = "#ff4444";
+        ctx.beginPath();
+        ctx.arc(frontLightX, frontLightY, 3, 0, Math.PI*2);
+        ctx.fill();
+    } else {
+        const glowYellow = ctx.createRadialGradient(frontLightX, frontLightY, 0, frontLightX, frontLightY, 25);
+        glowYellow.addColorStop(0, 'rgba(255, 255, 150, 0.8)');
+        glowYellow.addColorStop(1, 'rgba(255, 255, 150, 0)');
+        ctx.fillStyle = glowYellow;
+        ctx.beginPath();
+        ctx.arc(frontLightX, frontLightY, 25, 0, Math.PI*2);
+        ctx.fill();
+        ctx.fillStyle = "#FFFFFF";
+        ctx.beginPath();
+        ctx.arc(frontLightX, frontLightY, 3, 0, Math.PI*2);
+        ctx.fill();
+        if (isNightMode) {
+            ctx.save();
+            ctx.globalCompositeOperation = 'screen';
+            const beamW = 600 * scale;
+            const beamGrad = ctx.createLinearGradient(frontLightX, frontLightY, frontLightX + beamW, frontLightY);
+            beamGrad.addColorStop(0, 'rgba(255, 255, 200, 0.4)');
+            beamGrad.addColorStop(1, 'rgba(255, 255, 200, 0)');
+            
+            ctx.fillStyle = beamGrad;
+            ctx.beginPath();
+            ctx.moveTo(frontLightX, frontLightY - 5 * scale);
+            ctx.lineTo(frontLightX + beamW, frontLightY - 80 * scale);
+            ctx.lineTo(frontLightX + beamW, groundY + 30);
+            ctx.lineTo(frontLightX, frontLightY + 5 * scale);
+            ctx.fill();
+            ctx.restore();
+        }
+    }
+    
+    const backLightX = tx, backLightY = ty + th - 10 * scale;
+    if (lightsOff) {
+        ctx.fillStyle = "#331111";
+        ctx.beginPath();
+        ctx.arc(backLightX, backLightY, 3, 0, Math.PI*2);
+        ctx.fill();
+    } else {
+        const glowRed = ctx.createRadialGradient(backLightX, backLightY, 0, backLightX, backLightY, 20);
+        glowRed.addColorStop(0, 'rgba(255, 0, 0, 0.8)');
+        glowRed.addColorStop(1, 'rgba(255, 0, 0, 0)');
+        ctx.fillStyle = glowRed;
+        ctx.beginPath();
+        ctx.arc(backLightX, backLightY, 20, 0, Math.PI*2);
+        ctx.fill();
+        ctx.fillStyle = "#ff4444";
+        ctx.beginPath();
+        ctx.arc(backLightX, backLightY, 3, 0, Math.PI*2);
+        ctx.fill();
+    }
+
+    if (driving && !lightsOff) {
+        let pX = isReverse ? (canvas.width - backLightX) : backLightX;
+        particles.push(new Particle(pX, backLightY, isReverse));
+        particles.push(new Particle(pX, backLightY + 3 * scale, isReverse));
+    }
+    
+    const px = tx + tw/2;
+    ctx.strokeStyle = "#222";
+    ctx.lineWidth = 2.5 * scale; 
+    ctx.lineJoin = "round"; 
+    ctx.lineCap = "round";
+    if (pantographCurrent > 0.9) {
+        ctx.beginPath();
+        ctx.moveTo(px - 10*scale, ty);
+        ctx.lineTo(px + 10*scale, ty - 12*scale * pantographCurrent); 
+        ctx.lineTo(px - 10*scale, ty - 24*scale * pantographCurrent);
+        ctx.lineTo(px + 10*scale, ty - 24*scale * pantographCurrent); 
+        ctx.stroke();
+    } else if (pantographCurrent > 0.3) {
+        let factor = Math.max(0.3, pantographCurrent);
+        ctx.beginPath();
+        ctx.moveTo(px - 10*scale, ty);
+        ctx.lineTo(px + 8*scale, ty - 10*scale * factor);
+        ctx.lineTo(px - 8*scale, ty - 18*scale * factor);
+        ctx.lineTo(px + 8*scale, ty - 18*scale * factor);
+        ctx.stroke();
+    } else {
+        ctx.beginPath();
+        ctx.moveTo(px - 10*scale, ty);
+        ctx.lineTo(px + 10*scale, ty);
+        ctx.lineTo(px, ty - 6*scale);
+        ctx.closePath();
+        ctx.fillStyle = "#555";
+        ctx.fill();
+        ctx.stroke();
+    }
+    
+    if (!lightsOff && !stationReduit && driving && pantographCurrent > 0.8) {
+        ctx.fillStyle = Math.random() > 0.5 ? "#FFFF00" : "#FFF700";
+        for(let i=0; i<6; i++) { 
+            ctx.beginPath();
+            const sparkX = px + 10 + (Math.random()-0.5)*15;
+            const sparkY = ty - 24*scale * pantographCurrent - Math.random()*15;
+            ctx.arc(sparkX, sparkY, Math.random()*2, 0, Math.PI*2); 
+            ctx.fill();
+        }
+    }
+    
+    const wheelRadius = 4.5 * scale;
+    const wheelY = ty + th;
+    const wheelPositions = [0.15, 0.35, 0.65, 0.85];
+    wheelPositions.forEach(pos => {
+        const wx = tx + tw * pos;
+        ctx.save();
+        ctx.translate(wx, wheelY);
+        ctx.rotate(isReverse ? -wheelAngle : wheelAngle);
+        ctx.fillStyle = '#263238';
+        ctx.beginPath();
+        ctx.arc(0, 0, wheelRadius, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = '#90A4AE';
+        ctx.lineWidth = 1 * scale;
+        ctx.stroke();
+        ctx.restore();
+    });
+    ctx.restore();
+}
+
+function drawSignal(x, id, scale, groundY, showSymbol, goal, isParallel = false, isBack = false) {
+    ctx.save();
+    if (["SI 41", "SI 43", "SI 45"].includes(id) && currentData && currentData.code === "RET_GARGAN") {
+        showSymbol = false;
+        isBack = false;
+    }
+    if (isParallel) ctx.globalAlpha = 0.4;
+    const cy = groundY - 80 * scale;
+    if (id === "CARRÉ 2BA" || id === "CARRÉ 1TER") {
+        ctx.fillStyle = '#6B6E6F';
+        ctx.fillRect(x-3, groundY-80*scale, 6, 80*scale);
+        
+        ctx.beginPath();
+        ctx.moveTo(x - 15*scale, cy - 35*scale);
+        ctx.lineTo(x + 15*scale, cy - 35*scale);
+        ctx.lineTo(x + 10*scale, cy - 45*scale);
+        ctx.lineTo(x - 10*scale, cy - 45*scale);
+        ctx.fillStyle = '#8B8E8F';
+        ctx.fill();
+        const panelW = 35 * scale;
+        const panelH = 90 * scale;
+        ctx.beginPath();
+        ctx.moveTo(x - panelW/2, cy - panelH/2 + 12*scale);
+        ctx.quadraticCurveTo(x - panelW/2, cy - panelH/2, x - panelW/2 + 12*scale, cy - panelH/2);
+        ctx.lineTo(x + panelW/2 - 12*scale, cy - panelH/2);
+        ctx.quadraticCurveTo(x + panelW/2, cy - panelH/2, x + panelW/2, cy - panelH/2 + 12*scale);
+        ctx.lineTo(x + panelW/2, cy + panelH/2 - 12*scale);
+        ctx.quadraticCurveTo(x + panelW/2, cy + panelH/2, x + panelW/2 - 12*scale, cy + panelH/2);
+        ctx.lineTo(x - panelW/2 + 12*scale, cy + panelH/2);
+        ctx.quadraticCurveTo(x - panelW/2, cy + panelH/2, x - panelW/2, cy + panelH/2 - 12*scale);
+        ctx.closePath();
+        ctx.fillStyle = '#000000';
+        ctx.fill();
+        ctx.strokeStyle = '#FFFFFF';
+        ctx.lineWidth = 1.5 * scale;
+        ctx.stroke();
+        const firePositions = [-28*scale, -14*scale, 0, 14*scale, 28*scale];
+        firePositions.forEach((yOffset, idx) => {
+            const isLit = (idx === 0 || idx === 3);
+            ctx.beginPath();
+            ctx.arc(x, cy + yOffset, 6*scale, 0, Math.PI * 2);
+            if (isLit) {
+                ctx.fillStyle = '#ff0000';
+                ctx.fill();
+                ctx.shadowBlur = 8;
+                ctx.shadowColor = '#ff0000';
+                ctx.beginPath();
+                ctx.arc(x, cy + yOffset, 6*scale, 0, Math.PI * 2);
+                ctx.fill();
+            } else {
+                ctx.fillStyle = '#442222';
+                ctx.fill();
+            }
+            ctx.shadowBlur = 0;
+            ctx.strokeStyle = '#FFFFFF';
+            ctx.lineWidth = 1 * scale;
+            ctx.beginPath();
+            ctx.arc(x, cy + yOffset, 6*scale, 0, Math.PI * 2);
+            ctx.stroke();
+        });
+        ctx.fillStyle = '#000000';
+        ctx.fillRect(x - 15*scale, cy + 48*scale, 30*scale, 14*scale);
+        ctx.strokeStyle = '#FFFFFF';
+        ctx.lineWidth = 0.8 * scale;
+        ctx.strokeRect(x - 15*scale, cy + 48*scale, 30*scale, 14*scale);
+        ctx.fillStyle = '#FFFFFF';
+        ctx.font = `bold ${9*scale}px Arial`;
+        ctx.textAlign = 'center';
+        ctx.fillText("Nf", x, cy + 58*scale);
+        
+        ctx.beginPath();
+        ctx.moveTo(x - 17*scale, cy - 5*scale);
+        ctx.lineTo(x - 42*scale, cy - 5*scale);
+        ctx.lineTo(x - 42*scale, cy);
+        ctx.strokeStyle = '#6B6E6F';
+        ctx.lineWidth = 2 * scale;
+        ctx.stroke();
+        ctx.fillStyle = '#000000';
+        ctx.fillRect(x - 46*scale, cy - 6*scale, 8*scale, 12*scale);
+        ctx.fillStyle = '#888888';
+        ctx.beginPath();
+        ctx.arc(x - 42*scale, cy, 3*scale, 0, Math.PI * 2);
+        ctx.fill();
+        
+        ctx.restore();
+        return;
+    }
+    
+    if (isBack) {
+        ctx.fillStyle = '#9E9E9E';
+        ctx.fillRect(x-3, groundY-80*scale, 6, 80*scale);
+        ctx.fillStyle = '#333';
+        ctx.beginPath(); ctx.arc(x, cy, 18*scale, 0, Math.PI*2); ctx.fill();
+        ctx.fillStyle = '#111';
+        ctx.beginPath();
+        ctx.arc(x, cy, 15*scale, 0, Math.PI*2); ctx.fill();
+        ctx.fillStyle = isNightMode ? '#FFFFFF' : '#111111';
+        ctx.font = `900 ${12*scale}px Arial`;
+        ctx.textAlign = 'center';
+        ctx.fillText(id + " (Dos)", x, groundY-110*scale);
+        ctx.restore();
+        return;
+    }
+
+    if (id === "PANCARTE" || id === "PANCARTE_ARB") {
+        ctx.fillStyle = '#9E9E9E';
+        ctx.fillRect(x-3, groundY-80*scale, 6, 80*scale);
+        ctx.fillStyle = '#ff0000'; ctx.fillRect(x - 30*scale, cy - 20*scale, 60*scale, 40*scale);
+        ctx.fillStyle = '#ffffff';
+        ctx.font = `bold ${10*scale}px Arial`; ctx.textAlign = 'center';
+        ctx.fillText('ARRÊT', x, cy - 2*scale); ctx.fillText('ABSOLU', x, cy + 12*scale);
+        ctx.restore(); return;
+    }
+
+    if (id === "PANCARTE_ARRET_2BA") {
+        ctx.fillStyle = '#9E9E9E';
+        ctx.fillRect(x-3, groundY-80*scale, 6, 80*scale);
+        const pW = 56*scale, pH = 22*scale;
+        ctx.fillStyle = '#000000';
+        ctx.fillRect(x - pW/2, cy - pH/2, pW, pH);
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 1.5*scale;
+        ctx.strokeRect(x - pW/2, cy - pH/2, pW, pH);
+        ctx.fillStyle = '#ffffff';
+        ctx.font = `bold ${12*scale}px Arial`;
+        ctx.textAlign = 'center';
+        ctx.fillText('ARRÊT', x, cy + 4*scale);
+        ctx.restore(); return;
+    }
+    
+    if (id === "1E") {
+        ctx.fillStyle = '#9E9E9E';
+        ctx.fillRect(x-3, groundY-80*scale, 6, 80*scale);
+        ctx.fillStyle = '#ffffff'; ctx.fillRect(x - 15*scale, cy - 15*scale, 30*scale, 30*scale);
+        ctx.strokeStyle = '#000000';
+        ctx.lineWidth = 2*scale; ctx.strokeRect(x - 15*scale, cy - 15*scale, 30*scale, 30*scale);
+        ctx.fillStyle = '#000000';
+        ctx.font = `bold ${12*scale}px Arial`;
+        ctx.textAlign = 'center';
+        ctx.fillText('1 E', x, cy + 4*scale);
+        ctx.restore(); return;
+    }
+
+    if (id === "HEURTOIR") {
+        let poleW = 12 * scale;
+        let poleH = 40 * scale;
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(x - poleW/2, groundY - poleH, poleW, poleH);
+        ctx.fillStyle = '#ff0000';
+        for (let i = 0; i < 3; i++) {
+            ctx.fillRect(x - poleW/2, groundY - poleH + i*14*scale, poleW, 7*scale);
+        }
+        ctx.fillStyle = '#555555';
+        ctx.fillRect(x - 15*scale, groundY - 4*scale, 30*scale, 4*scale);
+        ctx.restore();
+        return;
+    }
+
+    const r = 18 * scale, lineLen = 9 * scale;
+    ctx.fillStyle = '#9E9E9E';
+    ctx.fillRect(x-3, groundY-80*scale, 6, 80*scale);
+    ctx.fillStyle = showSymbol ? '#222' : '#111'; 
+    ctx.beginPath(); 
+    ctx.arc(x, cy, r, 0, Math.PI*2); 
+    ctx.fill();
+    if (showSymbol && goal) {
+        ctx.strokeStyle = '#FFF'; 
+        ctx.lineWidth = 4 * scale;
+        ctx.lineCap = 'round'; 
+        ctx.beginPath();
+        if (goal === "median") { 
+            ctx.moveTo(x, cy - lineLen);
+            ctx.lineTo(x, cy + lineLen);
+        }
+        else if (goal === "gauche") { 
+            ctx.moveTo(x, cy);
+            ctx.lineTo(x, cy + lineLen);
+            ctx.moveTo(x, cy); 
+            ctx.lineTo(x - lineLen * 0.8, cy - lineLen * 0.8);
+        }
+        else if (goal === "droite") { 
+            ctx.moveTo(x, cy);
+            ctx.lineTo(x, cy + lineLen);
+            ctx.moveTo(x, cy); 
+            ctx.lineTo(x + lineLen * 0.8, cy - lineLen * 0.8);
+        }
+        ctx.stroke();
+    } else {
+        ctx.strokeStyle = '#ff0000';
+        ctx.lineWidth = 6 * scale; 
+        ctx.lineCap = 'butt'; 
+        ctx.beginPath();
+        ctx.moveTo(x - lineLen, cy); 
+        ctx.lineTo(x + lineLen, cy); 
+        ctx.stroke();
+    }
+    ctx.fillStyle = isNightMode ? '#FFFFFF' : '#111111'; 
+    ctx.font = `900 ${15*scale}px Arial`; 
+    ctx.textAlign = 'center';
+    ctx.fillText(id, x, groundY-110*scale);
+    if (SPECIAL_SI.includes(id) && (showSymbol || !driving)) {
+        if (Math.random() < 0.15) {
+            lightningStrikes.push(new LightningStrike(x, cy - 30*scale));
+        }
+    }
+
+    const label = id;
+    const fs = Math.max(8, 20 * scale);
+    const tw = ctx.measureText(label).width;
+    const pw = tw + 20 * scale, ph = fs * 1.4;
+    const panelY = cy + 40 * scale;
+
+    if (!driving && queue[0] && id === queue[0].id && !isParallel) {
+        const num = id.replace("SI ", "");
+        const padList = ["13","11","14","15","30","32","41","52","50","62","64","68","66"];
+        const daiList = ["12","20","23","40","31","34","53","63"];
+        let bonusText = ""; let bgC = ""; let txtC = "";
+        if (padList.includes(num)) { 
+            bonusText = "PAD";
+            bgC = "#000080"; 
+            txtC = "#FFFFFF";
+        }
+        else if (daiList.includes(num)) { 
+            bonusText = "DAI";
+            bgC = "#FFFF00";
+            txtC = "#FF0000"; 
+        }
+        if (bonusText) {
+            ctx.fillStyle = bgC;
+            ctx.fillRect(x - 18*scale, groundY - 144*scale, 36*scale, 16*scale);
+            ctx.fillStyle = txtC; 
+            ctx.font = `bold ${11*scale}px sans-serif`;
+            ctx.fillText(bonusText, x, groundY - 132*scale);
+        }
+        
+        if (mfmDepartureTarget && (id === "SI 68" || id === "SI 66")) {
+            let blink = Math.floor(Date.now() / 400) % 2 === 0;
+            if (blink) {
+                const dirText = "Direction \u27A1 " + mfmDepartureTarget;
+                ctx.font = `bold ${13*scale}px sans-serif`;
+                ctx.textAlign = 'center';
+                const tw2 = ctx.measureText(dirText).width;
+                const bx = x - tw2/2 - 5*scale;
+                const by = groundY - 168*scale;
+                const bw = tw2 + 10*scale;
+                const bh = 18*scale;
+                ctx.fillStyle = "rgba(0,0,0,0.75)";
+                ctx.fillRect(bx, by, bw, bh);
+                ctx.strokeStyle = "#ff0000";
+                ctx.lineWidth = 2 * scale;
+                ctx.strokeRect(bx, by, bw, bh);
+                ctx.fillStyle = "#FFFF00";
+                ctx.fillText(dirText, x, by + bh - 4*scale);
+            }
+        }
+    }
+    ctx.restore();
+}
+
+function resizeCanvas() { 
+    const v = document.getElementById('viewport'); 
+    canvas.width = v.clientWidth; 
+    canvas.height = v.clientHeight;
+}
+
+function toggleNightMode() {
+    isNightMode = !isNightMode;
+    const btn = document.getElementById('btn-night');
+    if (isNightMode) {
+        btn.classList.add('active');
+        btn.innerText = "JOUR";
+    } else {
+        btn.classList.remove('active');
+        btn.innerText = "NUIT";
+    }
+}
+
+function toggleCabineView() {
+    cabineView = !cabineView;
+    const btn = document.getElementById('btn-cabine');
+    const hud = document.getElementById('hud');
+    const body = document.body;
+    if (cabineView) {
+        btn.classList.add('active');
+        btn.title = "Vue latérale";
+        hud.classList.add('cabine-view');
+        body.classList.add('cabine-view');
+    } else {
+        btn.classList.remove('active');
+        btn.title = "Vue cabine";
+        hud.classList.remove('cabine-view');
+        body.classList.remove('cabine-view');
+    }
+}
+
+function drawCabine() {
+    updateLogic();
+    const cw = canvas.width, ch = canvas.height;
+    ctx.clearRect(0, 0, cw, ch);
+    const isMobile = cw < 600;
+    const scale = isMobile ? 0.7 : 1.0;
+    const skyGrad = ctx.createLinearGradient(0, 0, 0, ch * 0.55);
+    skyGrad.addColorStop(0, '#4facfe');
+    skyGrad.addColorStop(1, '#a1c4fd');
+    ctx.fillStyle = skyGrad;
+    ctx.fillRect(0, 0, cw, ch * 0.55);
+
+    clouds.forEach(c => {
+        ctx.fillStyle = 'rgba(255,255,245,0.3)';
+        ctx.beginPath();
+        ctx.ellipse(c.x, c.y, c.w*0.5, c.h*0.5, 0, 0, Math.PI*2);
+        ctx.ellipse(c.x + c.w*0.3, c.y - c.h*0.2, c.w*0.4, c.h*0.4, 0, 0, Math.PI*2);
+        ctx.ellipse(c.x - c.w*0.3, c.y - c.h*0.1, c.w*0.45, c.h*0.45, 0, 0, Math.PI*2);
+        ctx.fill();
+    });
+    const groundGrad = ctx.createLinearGradient(0, ch * 0.55, 0, ch);
+    groundGrad.addColorStop(0, '#6b6560');
+    groundGrad.addColorStop(1, '#4a4240');
+    ctx.fillStyle = groundGrad;
+    ctx.fillRect(0, ch * 0.55, cw, ch * 0.45);
+    
+    ctx.save();
+    ctx.globalAlpha = 0.35;
+    drawCity(ctx, cw, ch);
+    ctx.restore();
+    const vp = { x: cw / 2, y: ch * 0.55 };
+    
+    const railGap = cw * 0.025;
+    const railBaseL = cw * 0.25;
+    const railBaseR = cw * 0.75;
+    const railLeftX  = (y) => vp.x - railGap + (railBaseL - (vp.x - railGap)) * ((y - vp.y) / (ch - vp.y));
+    const railRightX = (y) => vp.x + railGap + (railBaseR - (vp.x + railGap)) * ((y - vp.y) / (ch - vp.y));
+    ctx.fillStyle = '#2b2725';
+    ctx.beginPath();
+    ctx.moveTo(vp.x - railGap * 2, vp.y);
+    ctx.lineTo(vp.x + railGap * 2, vp.y);
+    ctx.lineTo(railBaseR + cw * 0.12, ch);
+    ctx.lineTo(railBaseL - cw * 0.12, ch);
+    ctx.fill();
+    ctx.strokeStyle = '#C0C8D0'; 
+    ctx.lineWidth = 6 * scale;
+    ctx.beginPath();
+    ctx.moveTo(vp.x - railGap, vp.y);
+    ctx.lineTo(railBaseL, ch);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(vp.x + railGap, vp.y);
+    ctx.lineTo(railBaseR, ch);
+    ctx.stroke();
+
+    const numSleepers = 25;
+    for (let i = 0; i < numSleepers; i++) {
+        let baseT = i / numSleepers;
+        let scrollT = (railScrollOffset * 0.002) % (1 / numSleepers);
+        let t = baseT + scrollT;
+        if (t > 1) continue; 
+        
+        let perspT = Math.pow(t, 2); 
+        const y = vp.y + (ch - vp.y) * perspT;
+        const xL = railLeftX(y) - 15 * perspT * scale;
+        const xR = railRightX(y) + 15 * perspT * scale;
+        const thickness = Math.max(1, 20 * perspT) * scale;
+        
+        ctx.strokeStyle = `rgba(120, 100, 70, ${0.4 + perspT * 0.6})`;
+        ctx.lineWidth = thickness;
+        ctx.beginPath();
+        ctx.moveTo(xL, y);
+        ctx.lineTo(xR, y);
+        ctx.stroke();
+    }
+    
+    ctx.fillStyle = '#2a2418';
+    ctx.fillRect(0, ch - 8, cw, 8);
+
+    if (driving) {
+        railScrollOffset += 3 * scale;
+    }
+
+    if (isNightMode) {
+        ctx.fillStyle = 'rgba(10, 15, 30, 0.85)';
+        ctx.fillRect(0, 0, cw, ch);
+
+        ctx.save();
+        ctx.globalCompositeOperation = 'screen';
+        const beamGrad = ctx.createLinearGradient(vp.x, ch, vp.x, vp.y);
+        beamGrad.addColorStop(0, 'rgba(255, 255, 200, 0.35)');
+        beamGrad.addColorStop(1, 'rgba(255, 255, 200, 0)');
+        
+        ctx.fillStyle = beamGrad;
+        ctx.beginPath();
+        ctx.moveTo(vp.x - cw * 0.5, ch);
+        ctx.lineTo(vp.x - cw * 0.05, vp.y);
+        ctx.lineTo(vp.x + cw * 0.05, vp.y);
+        ctx.lineTo(vp.x + cw * 0.5, ch);
+        ctx.fill();
+        ctx.restore();
+    }
+
+    const targetX = isReverse ? canvas.width * 0.40 : canvas.width * 0.60;
+    const maxDist = canvas.width + 800;
+
+    const drawSigCab = (id, siX, isLast) => {
+        let relX = isReverse ? (targetX - siX) : (siX - targetX);
+        if (relX > maxDist + 200) return;
+        if ((id === "CARRÉ 2BA" || id === "CARRÉ 1TER") && relX < -100) {
+            return;
+        }
+        
+        let distNorm = 0;
+        let passScale = 1;
+        let passOffX = 0;
+        let passOffY = 0;
+        if (relX >= 0) {
+            distNorm = Math.min(1, relX / maxDist);
+        } else {
+            if (relX < -500) return;
+            distNorm = 0;
+            let passFactor = -relX / 150; 
+            passScale = 1 + passFactor * 2.5;
+            passOffX = passFactor * cw * 0.4; 
+            passOffY = passFactor * ch * 0.3;
+        }
+
+        let goal = isLast ? lastSiVisualGoal : (queue[0] ? (queue[0].visualGoal || queue[0].goal) : "median");
+        let showSym = isLast ? true : showAnswerOnSignal;
+        drawCabineSignal(id, distNorm, cw, ch, vp, railLeftX, railRightX, showSym, goal, scale, passScale, passOffX, passOffY);
+    };
+    if (lastSiX > -500 && lastSiX < cw + 500 && lastSiId) {
+        drawSigCab(lastSiId, lastSiX, true);
+    }
+    if (queue[0]) {
+        drawSigCab(queue[0].id, currentSiX, false);
+    }
+
+    const dashH = ch * 0.18;
+    const dashGrad = ctx.createLinearGradient(0, ch - dashH, 0, ch);
+    dashGrad.addColorStop(0, '#1a1a2e');
+    dashGrad.addColorStop(1, '#0d0d1a');
+    ctx.fillStyle = dashGrad;
+    ctx.fillRect(0, ch - dashH, cw, dashH);
+
+    ctx.save();
+    const glassGrad = ctx.createLinearGradient(0, 0, cw, ch * 0.55);
+    glassGrad.addColorStop(0, 'rgba(255, 255, 255, 0.08)');
+    glassGrad.addColorStop(0.3, 'rgba(255, 255, 255, 0.02)');
+    glassGrad.addColorStop(0.7, 'rgba(255, 255, 255, 0.04)');
+    glassGrad.addColorStop(1, 'rgba(255, 255, 255, 0)');
+    ctx.fillStyle = glassGrad;
+    ctx.fillRect(0, 0, cw, ch * 0.55);
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.lineTo(cw * 0.4, 0);
+    ctx.lineTo(0, ch * 0.35);
+    ctx.closePath();
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.05)';
+    ctx.fill();
+    ctx.restore();
+    ctx.strokeStyle = 'rgba(150,180,220,0.2)';
+    ctx.lineWidth = 2;
+    ctx.strokeRect(0, 0, cw, ch * 0.55);
+    
+    ctx.save();
+    const sunGlow = ctx.createLinearGradient(0, 0, 0, ch * 0.25);
+    sunGlow.addColorStop(0, `rgba(255, 220, 100, ${sunGlowIntensity * 0.6})`);
+    sunGlow.addColorStop(0.4, `rgba(255, 200, 80, ${sunGlowIntensity * 0.3})`);
+    sunGlow.addColorStop(1, 'rgba(255, 180, 60, 0)');
+    ctx.fillStyle = sunGlow;
+    ctx.fillRect(0, 0, cw, ch * 0.25);
+    ctx.restore();
+
+    drawWipers(ctx, cw, ch);
+    
+    updateRain();
+    drawRain(ctx);
+}
+
+function drawCabineSignal(id, distNorm, cw, ch, vp, railLeftX, railRightX, showSymbol, goal, scale, passScale=1, passOffX=0, passOffY=0) {
+    const isMobile = cw < 600;
+    let baseSize = Math.max(8, (1 - distNorm * 0.92) * 90 * scale);
+    if (id === "CARRÉ 2BA" || id === "CARRÉ 1TER") {
+        baseSize = Math.max(12, (1 - distNorm * 0.82) * 120 * scale);
+    }
+    const size = (isMobile ? baseSize * 0.85 : baseSize) * passScale;
+    const alpha = Math.min(1, (1 - distNorm) * 3);
+    
+    if (alpha < 0.05) return;
+    let y = vp.y - size * 0.5 - (ch * 0.38) * (1 - distNorm) + passOffY;
+    let isCenteredPancarte = (id === "PANCARTE" || id === "PANCARTE_ARB");
+    
+    const railGapRef = cw * 0.025;
+    const railBaseRRef = cw * 0.75;
+    const sigVpXRight = vp.x + railGapRef * 1.5;
+    const sigBaseXRight = railBaseRRef + cw * 0.12;
+    const signalRightLine = sigVpXRight + (sigBaseXRight - sigVpXRight) * (1 - distNorm);
+    const railBaseLRef = cw * 0.25;
+    const sigVpXLeft = vp.x - railGapRef * 1.5;
+    const sigBaseXLeft = railBaseLRef - cw * 0.12;
+    const signalLeftLine = sigVpXLeft + (sigBaseXLeft - sigVpXLeft) * (1 - distNorm);
+    let x;
+    if (isCenteredPancarte || id === "HEURTOIR") {
+        x = vp.x + passOffX;
+    } else if (id === "CARRÉ 2BA" || id === "CARRÉ 1TER") {
+        x = signalLeftLine + passOffX + (cw < 900 ? 25 * scale : -10 * scale);
+    } else {
+        x = signalRightLine + passOffX;
+    }
+
+    ctx.save();
+    ctx.globalAlpha = alpha;
+    let poleScale = 1;
+    if (distNorm < 0.2) {
+        poleScale = 0.5 + (distNorm / 0.2) * 0.5;
+    }
+
+    if (isCenteredPancarte) {
+        const poleWidth = Math.max(2, 6 * scale * passScale * poleScale);
+        const pTop = y; 
+        const poleBottom = vp.y + passOffY + (isMobile ? size * 1.0 : size * 2.5);
+        const metalGrad = ctx.createLinearGradient(x - poleWidth, pTop, x + poleWidth, pTop);
+        metalGrad.addColorStop(0, '#555');
+        metalGrad.addColorStop(0.5, '#AAA');
+        metalGrad.addColorStop(1, '#555');
+        ctx.fillStyle = metalGrad;
+        ctx.fillRect(x - poleWidth, pTop, poleWidth * 2, poleBottom - pTop);
+    } else if (id !== "HEURTOIR") {
+        const poleBottom = vp.y + passOffY + ((id === "PANCARTE_ARRET_2BA" && isMobile) ? size * 1.0 : size * 2.5);
+        const poleTop = (id === "PANCARTE_ARRET_2BA" || id === "1E") ? y : y + size * 0.4;
+        const poleWidth = Math.max(3, 4 * scale * passScale * poleScale);
+        const metalGrad = ctx.createLinearGradient(x - poleWidth, poleTop, x + poleWidth, poleTop);
+        metalGrad.addColorStop(0, '#555');
+        metalGrad.addColorStop(0.5, '#AAA');
+        metalGrad.addColorStop(1, '#555');
+        ctx.fillStyle = metalGrad;
+        ctx.fillRect(x - poleWidth, poleTop, poleWidth * 2, poleBottom - poleTop);
+        if (SPECIAL_SI.includes(id) && Math.random() < 0.4) {
+            ctx.save();
+            ctx.strokeStyle = Math.random() > 0.5 ? '#FFF700' : '#00FFFF';
+            ctx.lineWidth = 1.5 * scale;
+            ctx.shadowBlur = 5 * scale;
+            ctx.shadowColor = ctx.strokeStyle;
+            ctx.beginPath();
+            let currentY = poleTop;
+            ctx.moveTo(x + (Math.random()-0.5)*poleWidth*2, currentY);
+            while(currentY < poleBottom) {
+                currentY += Math.random() * 15 * scale + 5;
+                if(currentY > poleBottom) currentY = poleBottom;
+                ctx.lineTo(x + (Math.random()-0.5)*poleWidth*4, currentY);
+            }
+            ctx.stroke();
+            ctx.restore();
+        }
+    } else if (id === "HEURTOIR") {
+        const trackScale = Math.max(0.02, 1 - distNorm);
+        let yH = vp.y + (ch - vp.y) * Math.pow(trackScale, 2);
+        if(yH < vp.y) yH = vp.y;
+        const wL = railLeftX(yH);
+        const wR = railRightX(yH);
+        const postW = (wR - wL) * 1.3;
+        const postH = postW * 0.25;
+        const hTop = yH - postH;
+        
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(vp.x + passOffX - postW/2, hTop, postW, postH);
+        
+        ctx.fillStyle = '#ff0000';
+        let stripeH = postH / 5;
+        for (let i = 0; i < 5; i+=2) {
+            ctx.fillRect(vp.x + passOffX - postW/2, hTop + i*stripeH, postW, stripeH);
+        }
+    }
+
+    if (id === "CARRÉ 2BA" || id === "CARRÉ 1TER") {
+        const pw = Math.max(20, size * 0.75), ph = Math.max(35, size * 1.8);
+        const rectY = y - ph * 0.65;
+        ctx.fillStyle = '#000';
+        ctx.fillRect(x - pw/2, rectY, pw, ph);
+        ctx.strokeStyle = '#fff';
+        ctx.lineWidth = 2 * scale;
+        ctx.strokeRect(x - pw/2, rectY, pw, ph);
+        const eyeRadius = pw * 0.25;
+        ctx.strokeStyle = '#666';
+        ctx.lineWidth = 4 * scale;
+        ctx.beginPath();
+        ctx.moveTo(x - pw/2, rectY + ph * 0.35);
+        ctx.lineTo(x - pw/2 - eyeRadius * 2.5, rectY + ph * 0.35);
+        ctx.stroke();
+
+        const eyeW = eyeRadius * 2;
+        const eyeX = x - pw/2 - eyeRadius * 2.5 - eyeW/2;
+        const eyeY = rectY + ph * 0.35 - eyeW/2;
+        ctx.fillStyle = '#000';
+        ctx.fillRect(eyeX, eyeY, eyeW, eyeW);
+        ctx.strokeStyle = '#fff';
+        ctx.lineWidth = 1 * scale;
+        ctx.strokeRect(eyeX, eyeY, eyeW, eyeW);
+
+        ctx.fillStyle = '#555';
+        ctx.beginPath();
+        ctx.arc(x - pw/2 - eyeRadius * 2.5, rectY + ph * 0.35, eyeRadius * 0.4, 0, Math.PI * 2);
+        ctx.fill();
+        const fpos = [0.15, 0.32, 0.50, 0.68, 0.85];
+        fpos.forEach((p, i) => {
+            const fy = rectY + ph * p;
+            const lit = (i === 0 || i === 3);
+            ctx.fillStyle = lit ? '#ff2222' : '#331111';
+            ctx.beginPath(); 
+            ctx.arc(x, fy, pw * 0.22, 0, Math.PI * 2); 
+            ctx.fill();
+            if (lit) {
+                ctx.shadowBlur = 8;
+                ctx.shadowColor = '#ff0000';
+                ctx.fill();
+                ctx.shadowBlur = 0;
+            }
+            ctx.strokeStyle = '#fff';
+            ctx.lineWidth = 0.5 * scale;
+            ctx.stroke();
+        });
+        const nfW = pw * 0.8;
+        const nfH = ph * 0.15;
+        const nfY = rectY + ph + nfH * 0.2; 
+        ctx.fillStyle = '#000';
+        ctx.fillRect(x - nfW/2, nfY, nfW, nfH);
+        ctx.strokeStyle = '#fff';
+        ctx.lineWidth = 1 * scale;
+        ctx.strokeRect(x - nfW/2, nfY, nfW, nfH);
+        ctx.fillStyle = '#fff';
+        ctx.font = `bold ${nfH * 0.7}px Arial`;
+        ctx.textAlign = 'center';
+        ctx.fillText("Nf", x, nfY + nfH * 0.75);
+    } else if (id === "PANCARTE" || id === "PANCARTE_ARB") {
+        ctx.fillStyle = '#ff0000';
+        const rectW = size * 1.8;
+        const rectH = size * 1.1;
+        ctx.fillRect(x - rectW/2, y - rectH/2, rectW, rectH);
+        ctx.fillStyle = '#fff';
+        ctx.font = `bold ${size * 0.22}px Arial`; ctx.textAlign = 'center';
+        ctx.fillText('ARRÊT', x, y - size * 0.05);
+        ctx.fillText('ABSOLU', x, y + size * 0.25);
+    } else if (id === "PANCARTE_ARRET_2BA") {
+        ctx.fillStyle = '#000';
+        const rectW = size * 1.6;
+        const rectH = size * 0.7;
+        ctx.fillRect(x - rectW/2, y - rectH/2, rectW, rectH);
+        ctx.strokeStyle = '#fff';
+        ctx.lineWidth = 1.5 * scale;
+        ctx.strokeRect(x - rectW/2, y - rectH/2, rectW, rectH);
+        ctx.fillStyle = '#fff';
+        ctx.font = `bold ${size * 0.24}px Arial`; ctx.textAlign = 'center';
+        ctx.fillText('ARRÊT', x, y + size * 0.08);
+    } else if (id === "1E") {
+        ctx.fillStyle = '#fff';
+        ctx.fillRect(x - size * 0.4, y - size * 0.4, size * 0.8, size * 0.8);
+        ctx.strokeStyle = '#000';
+        ctx.lineWidth = 2 * scale;
+        ctx.strokeRect(x - size * 0.4, y - size * 0.4, size * 0.8, size * 0.8);
+        ctx.fillStyle = '#000'; ctx.font = `bold ${size * 0.3}px Arial`; ctx.textAlign = 'center';
+        ctx.fillText('1 E', x, y + size * 0.12);
+    } else if (id === "HEURTOIR") {
+        
+    } else {
+        const discY = y + size * 0.15;
+        let displayGoal = goal;
+        let forceOpen = false;
+        
+        if (id === "SI 62" || id === "SI 64") {
+            forceOpen = false;
+        }
+        
+        if (SPECIAL_SI.includes(id)) {
+            displayGoal = "median";
+            forceOpen = true;
+        }
+        if (["IP01", "IP02"].includes(id)) {
+            displayGoal = goal;
+            forceOpen = true;
+        }
+
+        ctx.fillStyle = (showSymbol || forceOpen) ? '#222' : '#111';
+        ctx.beginPath(); 
+        ctx.arc(x, discY, size * 0.48, 0, Math.PI * 2); 
+        ctx.fill();
+        ctx.strokeStyle = '#555'; ctx.lineWidth = 1.5 * scale;
+        ctx.beginPath();
+        ctx.arc(x, discY, size * 0.48, 0, Math.PI * 2); 
+        ctx.stroke();
+        if ((showSymbol || forceOpen) && displayGoal) {
+            ctx.strokeStyle = '#FFF';
+            ctx.lineWidth = Math.max(2, size * 0.08) * scale;
+            ctx.lineCap = 'round';
+            const r = size * 0.22;
+            ctx.beginPath();
+            if (displayGoal === "median") {
+                ctx.moveTo(x, discY - r);
+                ctx.lineTo(x, discY + r);
+            } else if (displayGoal === "gauche") {
+                ctx.moveTo(x, discY);
+                ctx.lineTo(x, discY + r);
+                ctx.moveTo(x, discY); 
+                ctx.lineTo(x - r * 0.8, discY - r * 0.8);
+            } else if (displayGoal === "droite") {
+                ctx.moveTo(x, discY);
+                ctx.lineTo(x, discY + r);
+                ctx.moveTo(x, discY); 
+                ctx.lineTo(x + r * 0.8, discY - r * 0.8);
+            }
+            ctx.stroke();
+        } else {
+            ctx.strokeStyle = '#ff0000';
+            ctx.lineWidth = Math.max(2, size * 0.12) * scale;
+            ctx.lineCap = 'butt';
+            ctx.beginPath();
+            ctx.moveTo(x - size * 0.22, discY);
+            ctx.lineTo(x + size * 0.22, discY);
+            ctx.stroke();
+        }
+
+        const label = id;
+        const fs = Math.max(8, size * 0.26) * scale;
+        ctx.font = `bold ${fs}px Arial`;
+        ctx.textAlign = 'center';
+        const tw = ctx.measureText(label).width;
+        const pw = tw + size * 0.25, ph = fs * 1.4;
+        const panelY = discY + size * 0.5;
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(x - pw/2, panelY, pw, ph);
+        ctx.strokeStyle = '#000000';
+        ctx.lineWidth = 1.5 * scale;
+        ctx.strokeRect(x - pw/2, panelY, pw, ph);
+        ctx.fillStyle = '#000000';
+        ctx.fillText(label, x, panelY + ph * 0.7);
+
+        if (!driving && queue[0] && id === queue[0].id) {
+            const num = id.replace("SI ", "");
+            const padList = ["13","11","14","15","30","32","41","52","50","62","64","68","66"];
+            const daiList = ["12","20","23","40","31","34","53","63"];
+            let bonusText = "", bgC = "", txtC = "";
+            if (padList.includes(num)) { bonusText = "PAD"; bgC = "#000080"; txtC = "#FFF";
+            }
+            else if (daiList.includes(num)) { bonusText = "DAI";
+            bgC = "#FFFF00"; txtC = "#FF0000"; }
+            if (bonusText) {
+                const bw = size * 0.7, bh = size * 0.3;
+                ctx.fillStyle = bgC;
+                ctx.fillRect(x - bw/2, discY - size * 0.52 - bh, bw, bh);
+                ctx.fillStyle = txtC;
+                ctx.font = `bold ${size * 0.2}px sans-serif`;
+                ctx.textAlign = 'center';
+                ctx.fillText(bonusText, x, discY - size * 0.52 - bh * 0.2);
+            }
+        }
+    }
+    ctx.restore();
+}
+
+class Particle {
+    constructor(x, y, isRev=false) {
+        this.x = x;
+        this.y = y;
+        this.size = Math.random() * 3 + 1;
+        this.life = 1.0;
+        this.vX = (isRev ? 1 : -1) * (Math.random() * 1.5 + 0.5);
+        this.vY = (Math.random() - 0.5) * 0.5;
+    }
+    update() { 
+        this.x += this.vX; 
+        this.y += this.vY;
+        this.life -= 0.1;
+    }
+    draw(ctx) {
+        ctx.fillStyle = `rgba(255, 0, 0, ${this.life})`;
+        ctx.beginPath(); ctx.arc(this.x, this.y, this.size, 0, Math.PI * 2); ctx.fill();
+    }
+}
+
+window.addEventListener('resize', resizeCanvas); 
+resizeCanvas();
+initRain();
+startGlobalLoop();
+</script>
+</body>
+</html>
